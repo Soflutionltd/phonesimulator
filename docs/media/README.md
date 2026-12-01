@@ -5,11 +5,13 @@ keeps them small: a GIF at most 3 MB, a still image at most 400 KB, the folder a
 GitHub Release instead.
 
 Captured from real runs, never mocked up. Most were taken on 2026-09-16 from one machine -- macOS 26.6.2, Xcode 26.6,
-an iPhone 17 Pro simulator on iOS 26.5 -- with PhoneSimulator 0.1.0; a row says so when its picture came from a later run:
+an iPhone 17 Pro simulator on iOS 26.5; a row says so when its picture came from a later run. They were made with
+builds from before the first public release (3.9.0), when the tool was named SimMirror (`sim-mirror`): that name is
+what the pictures show, and the version numbers below are those of that private history.
 
 | File | Shows | How it was made |
 |---|---|---|
-| `hero.gif` | A Claude Code session reading and writing calendar events, its cursor drawn before each tap | A screen recording made later, on 2026-09-17 with PhoneSimulator 1.2.0, Xcode 27.0 and an iPhone 17 simulator on iOS 27.0, of a real Claude Code session driving a calendar app over MCP -- which is why the cursor's chip reads `claude-code` and the device says it is in use. Sped up four times and cut to 700 px wide to stay under the GIF limit; [the whole recording](https://github.com/Soflutionltd/phonesimulator/releases/download/v1.2.0/phonesimulator-plugin-demo.mp4) is attached to the 1.2.0 release |
+| `hero.gif` | A Claude Code session reading and writing calendar events, its cursor drawn before each tap | A screen recording made later, on 2026-09-17 with PhoneSimulator 1.2.0, Xcode 27.0 and an iPhone 17 simulator on iOS 27.0, of a real Claude Code session driving a calendar app over MCP -- which is why the cursor's chip reads `claude-code` and the device says it is in use. Sped up four times and cut to 700 px wide to stay under the GIF limit. The whole recording is not published |
 | `cursor.gif` | The agent cursor gliding to a row and the screen following | The 2026-09-16 Settings run, the moment around one tap |
 | `viewer.png` | The viewer in a browser tab | A screenshot of the tab, live |
 | `snapshot-vs-screenshot.png` | A snapshot beside a screenshot of the same screen | The real answers of `sim_screenshot` and `sim_snapshot`, taken a moment apart, set side by side with their measured token estimates |

@@ -15,7 +15,7 @@ In Xcode, **File → Add Package Dependencies…**, enter `https://github.com/So
 **PhoneSimulatorKit** library to your app target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/Soflutionltd/phonesimulator", from: "3.9.0"),
+.package(url: "https://github.com/Soflutionltd/phonesimulator", from: "3.13.0"),
 // and in your app target's dependencies:
 .product(name: "PhoneSimulatorKit", package: "phonesimulator"),
 ```
