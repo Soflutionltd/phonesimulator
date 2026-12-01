@@ -1,7 +1,7 @@
 {
   "name": "phonesimulator",
   "owner": {
-    "name": "Soflution Ltd",
+    "name": "Soflution",
     "url": "https://github.com/Soflutionltd"
   },
   "metadata": {
@@ -14,7 +14,7 @@
       "description": "iOS Simulators, real iPhones, Android devices and macOS apps as MCP tools: snapshot-first UI automation, an agent cursor in a live browser viewer, screen recording, and a doctor.",
       "version": "3.13.0",
       "author": {
-        "name": "Soflution Ltd",
+        "name": "Soflution",
         "url": "https://github.com/Soflutionltd"
       },
       "homepage": "https://github.com/Soflutionltd/phonesimulator#readme",

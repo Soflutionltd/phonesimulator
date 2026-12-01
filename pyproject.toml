@@ -1,11 +1,11 @@
 [project]
 name = "phonesimulator"
 dynamic = ["version"]
-description = "Mirror and drive iOS Simulators, real iPhones, Android devices and macOS apps from Claude Code, CLI agents and the browser."
+description = "MCP server and local viewer to see and drive iOS Simulators, cabled iPhones, Android devices and macOS apps from an AI agent, on a Mac."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_LICENSES.md"]
-authors = [{ name = "Soflution Ltd" }]
+authors = [{ name = "Soflution" }]
 requires-python = ">=3.10"
 keywords = ["ios-simulator", "simulator", "mcp", "claude-code", "ai-agents", "ui-automation", "screen-mirroring"]
 classifiers = [
