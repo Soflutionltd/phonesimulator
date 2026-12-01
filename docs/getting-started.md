@@ -15,7 +15,7 @@ comes in the package.
 ## 1. Install and check the Mac
 
 ```sh
-uv tool install phonesimulator
+uv tool install phonesimulator==3.13.0
 phonesimulator doctor
 ```
 

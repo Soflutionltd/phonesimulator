@@ -17,7 +17,7 @@
 As a command on your `PATH` (recommended), from [PyPI](https://pypi.org/project/phonesimulator/):
 
 ```sh
-uv tool install phonesimulator
+uv tool install phonesimulator==3.13.0
 ```
 
 Or run it without installing, as MCP client configurations do:
@@ -92,12 +92,15 @@ See [the web component](embedding/web-component.md).
 
 ## Update
 
+Installs are pinned to a version, so an update is the same command with the new one:
+
 ```sh
-uv tool upgrade phonesimulator
+uv tool install phonesimulator==<new version>
 ```
 
-and change the version in your MCP client configurations (`phonesimulator==<new version>`). A running daemon keeps the old
-version until it is restarted.
+It replaces the installed version (`uv tool upgrade` does not move an install pinned with `==`). Change the version
+in your MCP client configurations too (`phonesimulator==<new version>`), then restart the daemon with
+`phonesimulator stop --daemon --force`: a running daemon keeps the old version until then.
 
 ## Uninstall
 
