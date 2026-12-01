@@ -1,9 +1,24 @@
 # Changelog
 
-All notable changes to PhoneSimulator -- called Simtrail until 3.11, and Rocketwright in 3.12.0 and 3.12.1 -- are
-documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+What changed for users, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+The project was called Simtrail until 3.11.8 and Rocketwright in 3.12.0 and 3.12.1. The public repository starts with
+3.9.0 on 24 November 2026: earlier version numbers belong to private development and were never published.
+
+Where each version was published (checked against PyPI, npm, the git tags and the GitHub releases on
+1 December 2026):
+
+| Version | Date | Published as |
+|---|---|---|
+| 3.13.0 | 2026-11-27 | PyPI `phonesimulator`, npm `@soflution/phonesimulator`, git tag and GitHub release `v3.13.0` |
+| 3.12.2 | 2026-11-27 | PyPI `rocketwright` only: an empty package that installs `phonesimulator`. No tag, no entry below |
+| 3.12.1 | 2026-11-26 | PyPI `rocketwright`, npm `@soflution/rocketwright`, git tag and GitHub release `v3.12.1` |
+| 3.12.0 | 2026-11-26 | PyPI `rocketwright`, npm `@soflution/rocketwright`, git tag and GitHub release `v3.12.0` |
+| 3.9.0 to 3.11.8 | 2026-11-24 to 2026-11-26 | Commits in this repository only. No tag, no GitHub release, no package: `simtrail` was never on PyPI or npm |
+
+Dates of 3.9.0 to 3.11.8 are those of the commits that set each version.
 
 ## [Unreleased]
 
@@ -27,7 +42,7 @@ documented here. The format follows
   folders (`~/Library/Application Support`, `~/Library/Logs`, `~/.rocketwright` or `~/.simtrail`) to
   PhoneSimulator's -- settings, remembered devices, tokens and the helper's signing kept. The `rocketwright` command
   and `ROCKETWRIGHT_*` variables are not kept: they are the browser tool's now. An MCP client configured with
-  `rocketwright mcp` is changed to `phonesimulator mcp`.
+  `rocketwright mcp` must be changed by hand to `phonesimulator mcp`: nothing edits a client's configuration.
 - The PyPI package `rocketwright` and the npm package `@soflution/rocketwright` end at 3.12.1; a last `rocketwright`
   release on PyPI installs `phonesimulator`.
 - Simulators PhoneSimulator creates are named `PhoneSimulator · <project>`; one made under an earlier name is renamed
@@ -351,6 +366,6 @@ documented here. The format follows
 
 ## [3.9.0] - 2026-11-24
 
-First release of Simtrail by Soflution Ltd: drive iOS Simulators, real iPhones and iPads, Android emulators and
+First public release of Simtrail by Soflution: drive iOS Simulators, real iPhones and iPads, Android emulators and
 phones, and macOS apps from Claude Code or any MCP agent, with a live viewer, an agent cursor, token-efficient UI
 snapshots, screen recording, builds and tests.
