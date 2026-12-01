@@ -18,13 +18,18 @@ iPads, Android emulators and phones, and macOS apps. It runs on a Mac with Xcode
   alt="A Claude Code session driving a calendar app on an iPhone 17 simulator in the viewer: it opens an event, scrolls
 through its notes, then fills in and saves a new one, the agent's cursor gliding to each spot before it taps">
 
+*Recorded on 17 September 2026 with an earlier build, when the tool was still named SimMirror (`sim-mirror`), which
+is the name the terminal shows. Sped up four times.*
+
 PhoneSimulator is a local [MCP](https://modelcontextprotocol.io) server published by Soflution. Connected to an MCP
 client (Claude Code, Codex, Cursor or another), it gives the agent up to 12 tools: read the screen as text, take
 screenshots, tap and type, install and launch apps, record the screen and, when you switch it on, build and test a
 project. A page served on `127.0.0.1` shows the device live and draws each of the agent's gestures.
 
-The project was called Simtrail until version 3.11 and Rocketwright in 3.12.0 and 3.12.1. The `simtrail` command
-still works. The [changelog](CHANGELOG.md) says what an older install keeps.
+PhoneSimulator includes software from SimMirror by Andrew Kochulab (Apache-2.0), modified by Soflution: see
+[NOTICE](NOTICE). Screenshots in the documentation still show the names SimMirror and `sim-mirror`. The published
+project was called Simtrail from 3.9.0 to 3.11.8 and Rocketwright in 3.12.0 and 3.12.1. The `simtrail` command still
+works. The [changelog](CHANGELOG.md) says what an older install keeps.
 
 ## Is it for you?
 
@@ -37,14 +42,16 @@ still works. The [changelog](CHANGELOG.md) says what an older install keeps.
   simulators do not show over SSH, and there is no cloud device farm. Saved flows (`sim_flow`) replay steps. They
   are not an assertion framework.
 - **Probably not, if you only target Android and have no Mac.** The daemon and the helper are macOS programs.
-- **Not for an Intel Mac.** [Compatibility](docs/compatibility.md) lists Intel Macs as unsupported.
+- **Not for an Intel Mac.** The helper is compiled for both architectures, but nothing was ever run on an Intel
+  Mac and [Compatibility](docs/compatibility.md) lists it as unsupported (Xcode 27 and idb_companion 1.5 are Apple
+  Silicon only).
 
 Requirements:
 
 | | Needed for |
 |---|---|
 | An Apple Silicon Mac with a logged-in desktop session | Everything |
-| macOS 26 | The setup the maintainer checked. macOS 15 with Xcode 16.4 is expected to work view-only and was not checked |
+| macOS 26 | The only version checked (26.6.2). The helper is built for macOS 14 or later, but macOS 14 was not tested, and macOS 15 with Xcode 16.4 is expected to work view-only and was not checked |
 | Xcode 26 or later, with an iOS runtime | Simulators and real iOS devices |
 | [uv](https://docs.astral.sh/uv/) (Python 3.10 or later) | Installing and running the package |
 | An iPhone or iPad in Developer Mode, and an Apple development team | Optional: a real device. Touch needs WebDriverAgent, built on your Mac and signed with your team |
@@ -59,10 +66,12 @@ Requirements:
   wheel carries a native helper, `phonesimulator-helper`, built for arm64 and x86_64. The helper is signed ad hoc.
   It is not signed with a Developer ID and it is not notarized. The wheel is published from GitHub Actions with
   PyPI Trusted Publishing and carries a provenance attestation.
-- **What runs in the background.** `phonesimulator mcp` starts a daemon on `127.0.0.1:7466` when none is running.
+- **What runs in the background.** `phonesimulator mcp` starts a daemon on `127.0.0.1`, port 7466 by default (`server.port`), when none is running.
   The daemon is detached from the client and keeps running after the client quits. It stops with
-  `phonesimulator stop --daemon`, a signal or a restart of the Mac. It installs no launch agent, login item or
-  scheduled job. A device nobody uses is shut down after 15 minutes (`device.idle_minutes`). The daemon itself has
+  `phonesimulator stop --daemon` (add `--force` when other projects still use it), a signal or a restart of the Mac.
+  It installs no launch agent, login item or scheduled job. A device nobody uses is shut down after 15 minutes by
+  default (`device.idle_minutes`), or 30 minutes after the last tool call while an agent's client is still
+  connected (`device.agent_idle_minutes`). The daemon itself has
   no idle exit.
 - **No automatic update, with one exception.** PhoneSimulator does not check for new versions. An MCP entry that
   runs `uvx --from git+https://github.com/Soflutionltd/phonesimulator` is not pinned: it runs whatever the default
@@ -173,7 +182,9 @@ uv run phonesimulator helper build
 ```
 
 To update, change the version in the commands above and restart the daemon
-(`phonesimulator stop --daemon`): a running daemon keeps the old version.
+(`phonesimulator stop --daemon --force`): a running daemon keeps the old version. With `uv tool`, run
+`uv tool install phonesimulator==<new version>` again: it replaces the installed version. `uv tool upgrade` does
+not move an install pinned with `==`.
 
 ## First run
 
@@ -223,7 +234,7 @@ signing team ([Real devices](docs/real-devices.md)). [Getting started](docs/gett
 
 ### The viewer
 
-A page on `http://127.0.0.1:7466`, opened by `phonesimulator open` with a one-time code. It shows the device as
+A page on `http://127.0.0.1:7466` (the default port), opened by `phonesimulator open` with a one-time code. It shows the device as
 H.264 (WebCodecs) or JPEG, accepts your touches and typing, and draws the agent's cursor before each gesture lands.
 It can also be embedded as an [iframe](docs/embedding/iframe.md) or as the
 [`<phone-simulator>` element](docs/embedding/web-component.md) from the npm package `@soflution/phonesimulator`.
@@ -258,7 +269,7 @@ Chrome and Safari were checked. Firefox and Edge are expected to work.
 
   | Path | Holds |
   |---|---|
-  | `~/Library/Application Support/PhoneSimulator` | `config.toml`, the admin token (mode 0600), `tokens.json` (SHA-256 digests only), viewer sessions, remembered devices, saved flows, build results, helpers built on this Mac, a signing keychain if you ran `helper sign`, WebDriverAgent's source and builds, scrcpy's server |
+  | `~/Library/Application Support/PhoneSimulator` | `config.toml`, the admin token (mode 0600), `tokens.json` (SHA-256 digests only), viewer sessions, remembered devices, saved flows, build results, `claims/` (which process uses which device), helpers built on this Mac, `signing/` (a certificate and its keychain, if you ran `helper sign`), WebDriverAgent's source and builds, scrcpy's server |
   | `~/.phonesimulator/run` | `daemon.json`, sockets, pid files, and `device-changes.json` (what was changed on a device and is still to be put back) |
   | `~/Library/Logs/PhoneSimulator` | `daemon.log` (rotated at 8 MB) and the helpers' logs |
   | `~/Movies/PhoneSimulator` | Recordings and `sim_matrix` screenshots, unless `recording.folder` names another folder |
@@ -272,9 +283,15 @@ Chrome and Safari were checked. Firefox and Edge are expected to work.
   - *iPhone or iPad*: the WebDriverAgent app, until `phonesimulator wda uninstall <udid>`.
   - *Android*: scrcpy's server in `/data/local/tmp`, until `phonesimulator android clean`. A test APK installed by
     a build stays until you remove it.
-  - *Simulators*: the simulators it created, named `PhoneSimulator · <project>`.
+  - *Simulators*: the simulators it created, named `PhoneSimulator · <project>`. An app that links
+    `PhoneSimulatorKit` writes a small listing (its port and a random secret) in the simulator's data folder, under
+    `Library/Caches/PhoneSimulator`, and removes it when it stops.
   - Settings it changes on a real device (appearance, location and others) are recorded and put back when the
     device is released. A setting it could not read first is not put back.
+- **`phonesimulator helper sign` changes your user trust settings.** It is optional and you run it yourself. It
+  makes a self-signed certificate and marks it as trusted for code signing for your user
+  (`security add-trusted-cert -r trustRoot -p codeSign`; macOS asks for your password). Deleting PhoneSimulator's
+  folders does not remove that setting: see [Uninstall](#uninstall).
 - **An install from before the rename is moved.** On each start of the command, a folder named `Simtrail` or
   `Rocketwright` in `~/Library/Application Support` or `~/Library/Logs`, and `~/.simtrail`, are renamed to
   PhoneSimulator's names when PhoneSimulator has none yet. Simtrail's old paths become symbolic links.
@@ -286,13 +303,16 @@ Chrome and Safari were checked. Firefox and Edge are expected to work.
 phonesimulator wda uninstall <udid>      # each iPhone or iPad set up for touch
 phonesimulator android clean             # Android devices adb lists
 
-# 2. The daemon
-phonesimulator stop --daemon
+# 2. The daemon (--force: even while other projects use it)
+phonesimulator stop --daemon --force
 
-# 3. The MCP entry
+# 3. Only if you ran `phonesimulator helper sign`: the code-signing trust setting, before the folder goes
+security remove-trusted-cert ~/Library/Application\ Support/PhoneSimulator/signing/certificate.pem
+
+# 4. The MCP entry
 claude mcp remove phonesimulator         # Claude Code
 
-# 4. The package and its files
+# 5. The package and its files
 uv tool uninstall phonesimulator
 rm -rf ~/Library/Application\ Support/PhoneSimulator ~/.phonesimulator ~/Library/Logs/PhoneSimulator
 rm -rf ~/Library/Developer/Xcode/DerivedData/PhoneSimulator-*
@@ -303,6 +323,8 @@ Then, by hand:
 - remove the plugin in Claude Code (`/plugin`), if you installed it that way;
 - remove the `phonesimulator` entry from the MCP settings of each other client (`.cursor/mcp.json`,
   `~/.codex/config.toml`);
+- if the folder was deleted before step 3, open Keychain Access, search for "PhoneSimulator helper signing (this
+  Mac)" and delete the certificate, which removes its trust setting;
 - delete the simulators named `PhoneSimulator · …` in Xcode's device list, if you do not want them;
 - delete `~/Movies/PhoneSimulator` if you do not want the recordings;
 - remove `phonesimulator-helper` from System Settings, Privacy & Security, Accessibility and Screen Recording, if
@@ -324,7 +346,7 @@ A copy started with `uvx` also stays in uv's cache (`uv cache clean phonesimulat
 - **`sim_app open_url` refuses a short list of schemes** (`file`, `data`, `javascript`, `about`, settings URLs,
   Android `intent` and `content`). Any other scheme is opened, including `tel:` and `shortcuts:` on a real iPhone.
 - **Agent tokens do not expire.** A token is revoked when its MCP client exits normally. After a crash or a kill it
-  stays valid until `phonesimulator token revoke`.
+  stays valid until `phonesimulator token revoke <id>` (`phonesimulator token list` gives the ids).
 - **Observe mode is a guard against slips**, limited to `sim_act`, `sim_flow`, `sim_matrix` and `sim_login`.
 
 **What was not checked**
