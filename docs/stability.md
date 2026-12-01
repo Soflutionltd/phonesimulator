@@ -20,6 +20,13 @@ PhoneSimulator has two version numbers, and they mean different things.
 They move independently on purpose: a package release that changes nothing a viewer can see leaves the protocol
 where it is, and a viewer built against protocol `v1` keeps working across those releases.
 
+## Versions that were published
+
+The first version published outside the maintainer's own machines is 3.9.0 (24 November 2026). Versions 0.x, 1.x, 2.x
+and 3.0 to 3.8 belong to private development: no package, tag or changelog entry exists for them. The sections below
+keep the policy as it was written for those versions; for anyone outside, the promise starts at 3.9.0 and
+[the changelog](../CHANGELOG.md) starts there too.
+
 ## Before 1.0
 
 `0.x` promised nothing: it was the period for getting these shapes right while there were few enough users that fixing
