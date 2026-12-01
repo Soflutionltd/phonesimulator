@@ -4,8 +4,7 @@
 
 Report it privately with GitHub's
 **[Report a vulnerability](https://github.com/Soflutionltd/phonesimulator/security/advisories/new)** form (Security
-tab of this repository). Please do not open a public issue for a vulnerability. If the form is not available to you,
-open an issue that only asks for a private contact, with no detail of the problem.
+tab of this repository). Please do not open a public issue for a vulnerability.
 
 Say what an attacker can do, how to reproduce it, and which PhoneSimulator, macOS and Xcode versions you used
 (`phonesimulator version`). The maintainer answers on the report itself, fixes confirmed vulnerabilities in a new
@@ -21,8 +20,8 @@ update itself: you choose the version you run.
 PhoneSimulator is a local program started by your MCP client or from a terminal, with your user's rights. It has no
 sandbox of its own.
 
-- **It runs a daemon.** `phonesimulator mcp` starts a daemon on `127.0.0.1:7466` that keeps running after the client
-  quits, until `phonesimulator stop --daemon`, a signal or a restart of the Mac. It installs no launch agent, login
+- **It runs a daemon.** `phonesimulator mcp` starts a daemon on `127.0.0.1`, port 7466 by default (`server.port`), that keeps running after the client
+  quits, until `phonesimulator stop --daemon --force`, a signal or a restart of the Mac. It installs no launch agent, login
   item or scheduled job.
 - **It drives devices.** It boots, shuts down, creates and deletes simulators, installs and launches apps, opens
   URLs, sends touches and keys, reads the screen and device logs, and records the screen. It does the same on a
@@ -78,7 +77,7 @@ tool-permission prompt of your MCP client.
   Android `intent` and `content`. Other schemes are opened, including `tel:`, `shortcuts:` and `itms-services:` on
   a real iPhone.
 - **Agent tokens have no expiry.** They are revoked when the MCP client exits normally. After a crash or a kill
-  they stay valid until `phonesimulator token revoke`.
+  they stay valid until `phonesimulator token revoke <id>` (`phonesimulator token list` gives the ids).
 - **Observe mode is partial.** It covers `sim_act`, `sim_flow`, `sim_matrix` and `sim_login`. It does not cover
   `sim_app` (terminate, relaunch, install, open URL) or `sim_device`, and the agent itself can pass
   `confirm: true`.
@@ -87,6 +86,11 @@ tool-permission prompt of your MCP client.
   uv resolves it. The PyPI install in the README is pinned.
 - **The helper in the wheel is signed ad hoc.** It has no Developer ID signature and is not notarized. The wheel
   itself is published from GitHub Actions with PyPI Trusted Publishing and carries a provenance attestation.
+- **`phonesimulator helper sign` adds a trusted code-signing certificate to your user account.** It makes a
+  self-signed certificate and runs `security add-trusted-cert -r trustRoot -p codeSign` on it (macOS asks for your
+  password). The private key stays in a keychain in PhoneSimulator's state folder. Anything that can read that
+  folder as you can sign code that this Mac's user trust settings accept for code signing. Deleting the folder does
+  not remove the trust setting: the README's Uninstall section gives the command.
 - **`phonesimulator helper sign` passes a keychain password in command arguments** to `security`. The password
   protects a keychain PhoneSimulator creates for its own signing certificate, not your login keychain. Another
   process of the same Mac can read it in the process list while the command runs.
