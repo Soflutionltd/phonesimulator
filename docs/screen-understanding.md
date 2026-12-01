@@ -444,4 +444,4 @@ place -- or fall back, a later one read only when the ones before read nothing. 
 hierarchy names what accessibility found without a label, so an element renamed that way gets a new ref once. Xcode's
 hierarchy can already be [merged into idb's](connectors.md#merging-xcodes-hierarchy), for the text and links of a web
 page, an app's [its own](connectors.md#merging-an-apps-own-hierarchy), and pixels read when nothing else can. Planned
-readers merge in more -- a WebDriverAgent source tree on real devices. See the [roadmap](../README.md#roadmap).
+readers merge in more, such as a WebDriverAgent source tree on real devices. This is not done yet.

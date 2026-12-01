@@ -7,282 +7,370 @@
   </picture>
 </h1>
 
-**Playwright stops at the browser. PhoneSimulator puts the whole phone in your AI agent's hands.**
+**An MCP server and a local viewer that let an AI coding agent see and drive iOS Simulators, cabled iPhones and
+iPads, Android emulators and phones, and macOS apps. It runs on a Mac with Xcode.**
 
-iOS Simulators, real iPhones and iPads, Android emulators and phones, and macOS apps -- driven by Claude Code, Codex,
-Cursor or any MCP agent, watched live in a browser tab, at the speed of a few milliseconds a step. One tool, every
-device, no glue.
-
-*Formerly Simtrail, and Rocketwright for two releases (that name is now its browser sibling's): the `simtrail`
-command still works, and an existing install is taken up as it is.*
-
+[![PyPI](https://img.shields.io/pypi/v/phonesimulator?label=PyPI)](https://pypi.org/project/phonesimulator/)
 [![CI](https://github.com/Soflutionltd/phonesimulator/actions/workflows/ci.yml/badge.svg)](https://github.com/Soflutionltd/phonesimulator/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/Soflutionltd/phonesimulator?include_prereleases&sort=semver)](https://github.com/Soflutionltd/phonesimulator/releases)
 
 <img src="docs/media/hero.gif" width="100%"
   alt="A Claude Code session driving a calendar app on an iPhone 17 simulator in the viewer: it opens an event, scrolls
 through its notes, then fills in and saves a new one, the agent's cursor gliding to each spot before it taps">
 
-## Fast where an agent feels it
+PhoneSimulator is a local [MCP](https://modelcontextprotocol.io) server published by Soflution. Connected to an MCP
+client (Claude Code, Codex, Cursor or another), it gives the agent up to 12 tools: read the screen as text, take
+screenshots, tap and type, install and launch apps, record the screen and, when you switch it on, build and test a
+project. A page served on `127.0.0.1` shows the device live and draws each of the agent's gestures.
 
-Measured on an Apple Silicon Mac with an iOS 26.5 simulator, PhoneSimulator 3.11 (November 2026):
+The project was called Simtrail until version 3.11 and Rocketwright in 3.12.0 and 3.12.1. The `simtrail` command
+still works. The [changelog](CHANGELOG.md) says what an older install keeps.
 
-| What the agent does | Time | Calls |
-|---|---|---|
-| Act, then read the screen that resulted | **41 ms** | 1 -- the answer carries the new screen |
-| First screen of a session | **57 ms** | the device is attached while the agent is still thinking |
-| Launch an app and read its real first screen | **~2 s** | 1 -- not the splash screen, the app |
-| A new project's own simulator, ready | **17 s** | copied from a booted template instead of 31 s from blank |
-| Hot reload of a Flutter change on the device | **~1 s** | each compile error as `file:line` |
-| The viewer, after the daemon restarts | **4.4 s** | back by itself, no click |
+## Is it for you?
 
-Snapshots are a few lines of text -- `e2 button "General" (201,319)` -- instead of screenshots, so an agent spends a
-fraction of the tokens to read a screen, and reaches for a picture only when a question is visual.
+- **Yes, if you build an iOS, Android, Flutter or macOS app on a Mac with an AI coding agent** and want the agent to
+  open the app, read its screens, walk a flow and report what it saw, while you watch in a browser tab.
+- **Yes, if you want that from any MCP client.** The server speaks MCP over stdio. Only Claude Code with
+  `claude mcp add` was checked end to end by the maintainer. Codex, Cursor and the Claude Code plugin are marked
+  "expected" in [Compatibility](docs/compatibility.md).
+- **Probably not, if you need a test runner for CI.** PhoneSimulator needs a logged-in desktop session on a Mac,
+  simulators do not show over SSH, and there is no cloud device farm. Saved flows (`sim_flow`) replay steps. They
+  are not an assertion framework.
+- **Probably not, if you only target Android and have no Mac.** The daemon and the helper are macOS programs.
+- **Not for an Intel Mac.** [Compatibility](docs/compatibility.md) lists Intel Macs as unsupported.
 
-## Everything, in one tool
+Requirements:
 
-| | PhoneSimulator | Playwright | Maestro | mobile-mcp |
-|---|:---:|:---:|:---:|:---:|
-| iOS Simulator apps | ✅ | ❌ browsers only | ✅ | ✅ |
-| Real iPhones and iPads | ✅ | ❌ | ❌ not yet supported | ✅ |
-| Android emulators and phones | ✅ | Chrome and WebView only, experimental | ✅ | ✅ |
-| macOS apps | ✅ | ❌ | -- | -- |
-| Live viewer in any browser tab, with the agent's cursor | ✅ | -- | ✅ | ✅ |
-| Builds, tests and installs (Xcode, Gradle, Flutter hot reload) | ✅ | -- | -- | -- |
-| Signs in from 1Password, Bitwarden or the Keychain; the agent never sees the password | ✅ | -- | -- | -- |
-| Reads a game or a canvas from its pixels | ✅ | -- | -- | -- |
-| Each project its own simulator; several agents at once, never on each other's device | ✅ | -- | -- | -- |
-| Records any flow as an MP4 or a GIF, every touch drawn in | ✅ | ✅ video | -- | -- |
+| | Needed for |
+|---|---|
+| An Apple Silicon Mac with a logged-in desktop session | Everything |
+| macOS 26 | The setup the maintainer checked. macOS 15 with Xcode 16.4 is expected to work view-only and was not checked |
+| Xcode 26 or later, with an iOS runtime | Simulators and real iOS devices |
+| [uv](https://docs.astral.sh/uv/) (Python 3.10 or later) | Installing and running the package |
+| An iPhone or iPad in Developer Mode, and an Apple development team | Optional: a real device. Touch needs WebDriverAgent, built on your Mac and signed with your team |
+| The Android SDK | Optional: Android emulators and phones |
 
-✅ documented · ❌ documented as unsupported · -- not documented. Checked against each project's own documentation on
-26 November 2026: [Playwright](https://playwright.dev/docs/api/class-android),
-[Maestro](https://github.com/mobile-dev-inc/maestro), [mobile-mcp](https://github.com/mobile-next/mobile-mcp).
-Something out of date? Open an issue and we fix it.
+## Before you install
 
-## Why PhoneSimulator
-
-- **See the simulator anywhere.** A live H.264 or JPEG stream in a Chrome tab, an iframe or a `<phone-simulator>` web
-  component, with touch, scrolling, typing, hardware buttons and light and dark mode.
-- **Watch what the agent does.** Every agent gesture is announced before it lands, and the viewer's cursor glides to
-  the spot first -- so you can follow along, and step in: an agent waits for your hand to be still.
-- **Spend fewer tokens.** Agents read accessibility snapshots with stable element refs and diffs between screens, act
-  in batches with waits, and reach for a screenshot only when a question is visual.
-- **Read screens accessibility cannot.** A game or a canvas reads from its pixels, and an app under development can
-  share its own views, so icon-only buttons and hand-drawn controls read by name.
-- **Test on a real iPhone.** Plug it in and it sits beside the simulators: live over the cable at up to 60 fps, touched
-  and typed on from the browser or by an agent, and given back everything PhoneSimulator changed on it.
-- **Type like a person, on any keyboard.** Text goes in as the real keys of the Mac's own layout -- AZERTY, QWERTZ,
-  US -- with no paste prompt, on iOS 26 and 27.
-- **Show what happened.** Record a flow as an MP4 or a GIF with every touch drawn in -- at 60 or 120 frames a second
-  for a short animation, or only the part of the screen that matters -- and put it in a pull request.
+- **License.** Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE),
+  [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
+- **What gets installed.** One Python package from [PyPI](https://pypi.org/project/phonesimulator/) with seven
+  direct dependencies (FastAPI, uvicorn, grpclib, protobuf, tomlkit, Pillow, and tomli on Python 3.10). The macOS
+  wheel carries a native helper, `phonesimulator-helper`, built for arm64 and x86_64. The helper is signed ad hoc.
+  It is not signed with a Developer ID and it is not notarized. The wheel is published from GitHub Actions with
+  PyPI Trusted Publishing and carries a provenance attestation.
+- **What runs in the background.** `phonesimulator mcp` starts a daemon on `127.0.0.1:7466` when none is running.
+  The daemon is detached from the client and keeps running after the client quits. It stops with
+  `phonesimulator stop --daemon`, a signal or a restart of the Mac. It installs no launch agent, login item or
+  scheduled job. A device nobody uses is shut down after 15 minutes (`device.idle_minutes`). The daemon itself has
+  no idle exit.
+- **No automatic update, with one exception.** PhoneSimulator does not check for new versions. An MCP entry that
+  runs `uvx --from git+https://github.com/Soflutionltd/phonesimulator` is not pinned: it runs whatever the default
+  branch holds when uv resolves it. The Claude Code plugin uses that entry. Pin a version if you want to choose
+  when you update ([Install](#install)).
+- **What an agent can do with it.** With the default settings an agent can:
+  - boot, restart and shut down the simulator of its project, and choose another simulator, a cabled iPhone or iPad,
+    an Android emulator or phone, or a running macOS app;
+  - read the screen as text and as screenshots, tap, type, swipe and press hardware buttons;
+  - install a built app from the project folder, launch and terminate apps, open URLs on the device and read device
+    logs;
+  - record the screen to `~/Movies/PhoneSimulator` and save screenshots in the project folder.
+- **What is off until you turn it on.**
+  - `build.tools` (off): `sim_build_run`, `sim_test` and `sim_flutter` run `xcodebuild`, the project's Gradle
+    wrapper or `flutter` in the project folder. Those run the project's own build scripts.
+  - `login.sources` (empty): `sim_login` types a login from 1Password, Bitwarden or the macOS Keychain into an app.
+  - `agent.observe` (off): refuses taps on controls that read like Delete, Save, Send or Sign out unless the call
+    confirms it.
+- **What protects you, and what does not.**
+  - PhoneSimulator has no confirmation step of its own for a tool call. The gate is the tool-permission prompt of
+    your MCP client.
+  - The daemon listens on loopback only, checks the `Host` and `Origin` headers, and requires a token for its API
+    and for the screen stream ([Security](docs/security.md)).
+  - An agent is limited to the device of its project (its "scope") and to the folders its token names. There are
+    exceptions, listed under [Known limits](#known-limits).
+  - **macOS app targets are on by default** (`mac.apps.enabled`). An agent can choose any running app that has a
+    Dock icon, and quit and relaunch it with launch arguments of its choice. Reading the app's window and clicking
+    or typing in it also need the Screen Recording and Accessibility permissions, which only you can grant to the
+    helper. If you do not need macOS apps, turn them off: `phonesimulator config set mac.apps.enabled false`.
+  - A real iPhone is usually someone's own phone. An agent can switch to a cabled device while
+    `real_devices.agents_choose` is on (the default).
+  - Observe mode catches slips. It does not stop an agent that sets `confirm: true`, and it does not cover
+    `sim_app` or `sim_device`.
+- **One maintainer, and no audit by an outside firm.** The public history starts on 24 November 2026. The automated
+  tests use fakes for simulators, devices and build tools. What was checked on real hardware, and when, is in
+  [Compatibility](docs/compatibility.md). [SECURITY.md](SECURITY.md) lists the weaknesses known today.
 
 ## Install
 
-**Claude Code**, with the plugin (tools, a skill that teaches snapshot-first use, and `/phonesimulator:open`):
+All commands below install version 3.13.0 from PyPI. The same package is listed in the official
+[MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.Soflutionltd/phonesimulator`.
+
+### The command
+
+```sh
+uv tool install phonesimulator==3.13.0
+phonesimulator doctor
+```
+
+`doctor` checks Xcode, the runtimes and the helper, then taps a simulator to prove that input works.
+
+### Claude Code
+
+```sh
+claude mcp add phonesimulator -- uvx --from phonesimulator==3.13.0 phonesimulator mcp
+```
+
+Or, as a plugin (the tools, four skills and `/phonesimulator:open`):
 
 ```
 /plugin marketplace add Soflutionltd/phonesimulator
 /plugin install phonesimulator@phonesimulator
 ```
 
-**Any MCP client**, as a stdio server:
+The plugin is not pinned and does not use PyPI: it runs
+`uvx --from git+https://github.com/Soflutionltd/phonesimulator phonesimulator mcp`, which builds the default branch
+from source. A build from source has no prebuilt helper. Run
+`uvx --from git+https://github.com/Soflutionltd/phonesimulator phonesimulator helper build` once: it compiles the
+helper with your Xcode. Until then a simulator is view-only, unless idb_companion is installed.
 
-```sh
-claude mcp add phonesimulator -- uvx --from git+https://github.com/Soflutionltd/phonesimulator phonesimulator mcp
+### Cursor
+
+In the project's `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "phonesimulator": {
+      "command": "uvx",
+      "args": ["--from", "phonesimulator==3.13.0", "phonesimulator", "mcp"]
+    }
+  }
+}
 ```
 
-Configurations for [Codex](docs/clients/codex.md), [Cursor](docs/clients/cursor.md) and
+### Codex
+
+In `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.phonesimulator]
+command = "uvx"
+args = ["--from", "phonesimulator==3.13.0", "phonesimulator", "mcp"]
+tool_timeout_sec = 900
+```
+
+### Any other MCP client
+
+A stdio server: command `uvx`, arguments `--from phonesimulator==3.13.0 phonesimulator mcp`. See
 [other clients](docs/clients/other-mcp.md).
-The plugin includes four [workflow skills](docs/clients/skills.md); the release also packages them for Codex and Cursor.
 
-**The command**, for `phonesimulator open`, `doctor` and the rest:
+### From a clone
 
 ```sh
-uv tool install git+https://github.com/Soflutionltd/phonesimulator
+git clone https://github.com/Soflutionltd/phonesimulator.git
+cd phonesimulator && uv sync
+uv run phonesimulator helper build
 ```
 
-**The viewer library**, for your own pages, is in [`viewer/`](viewer/README.md).
+To update, change the version in the commands above and restart the daemon
+(`phonesimulator stop --daemon`): a running daemon keeps the old version.
 
-**Requirements:** an Apple Silicon Mac, Xcode 26 or later, and [uv](https://docs.astral.sh/uv/). Nothing
-else: PhoneSimulator drives a simulator with its own helper, which comes in the package. A real iPhone needs Developer Mode,
-and an Apple development team to be touched. Details in [Installation](docs/installation.md).
-
-## Quickstart
+## First run
 
 ```sh
-phonesimulator doctor     # check this Mac, ending with a real tap on a simulator
 phonesimulator open       # this project's simulator, live in a browser tab
 ```
 
-Then ask your agent:
+Then ask the agent, for example: "Open Settings, General, About and tell me which iOS version this simulator runs."
 
-> Open Settings → General → About and tell me which iOS version this simulator runs. Use sim_snapshot rather than
-> screenshots.
+For a cabled iPhone, press **Set up touch** in the viewer once. It downloads WebDriverAgent and builds it with your
+signing team ([Real devices](docs/real-devices.md)). [Getting started](docs/getting-started.md) explains each step.
 
-With an iPhone plugged in, unlocked and in Developer Mode:
+## What it does
 
-> Switch to my iPhone, build and run the app on it, walk through sign-up and record it as a GIF.
+### The tools
 
-The first time, press **Set up touch** in the viewer: it builds WebDriverAgent with your project's own signing team.
+| Tool | What it does | Offered |
+|---|---|---|
+| `sim_device` | Lists devices, chooses one, boots, restarts or stops it. Sets appearance, status bar, location, text size, contrast, reduced motion and rotation | always |
+| `sim_snapshot` | The screen as lines of text, one per element, each with a ref and a tap point. Can return only what changed | always |
+| `sim_screenshot` | A JPEG or PNG of the screen or of a region, returned to the agent or saved to a file | always |
+| `sim_act` | Up to 20 steps in one call (tap, long press, swipe, drag, type, keys, buttons), with waits for text or for the screen to settle | always |
+| `sim_app` | Launch, terminate, install, open a URL, read logs, app info | always |
+| `sim_record` | Records the screen as an MP4, a GIF or both, with each touch drawn in | always |
+| `sim_flow` | Saves a sequence of `sim_act` steps under a name and replays it | always |
+| `sim_matrix` | Screenshots of one screen on several devices, in light and dark, with a contact sheet | always |
+| `sim_build_run` | Builds with `xcodebuild`, Gradle or `flutter`, installs and launches | with `build.tools` |
+| `sim_test` | Runs the project's tests and returns the failures | with `build.tools` |
+| `sim_flutter` | Keeps a Flutter app running for hot reload | with `build.tools` |
+| `sim_login` | Types a saved login into an app without returning the password to the agent | with `login.sources` |
 
-[Getting started](docs/getting-started.md) explains what happens along the way.
+`phonesimulator tools` prints the list your install offers. The full parameters are in the
+[tool reference](docs/reference/tools.md), which is generated from the code.
 
-## Features
+### Devices
 
-**Live viewer.** H.264 through WebCodecs where the page can decode it, JPEG otherwise, negotiated per connection.
-Touch, drag, scroll, typing and paste, Home and Lock, light and dark, and a device picker. It reconnects by itself
-after a blip and says plainly when the simulator is off. Its menus, toolbar, settings panel and messages are in
-English.
+- **iOS Simulator.** Full control through the packaged helper. Each project gets its own simulator, and all git
+  worktrees of a repository share it. At most 2 simulators are booted at once (`device.max_booted`).
+- **Real iPhone or iPad, by cable.** The screen, apps, logs, appearance and location through Xcode's `devicectl`.
+  Touch, typing and the element tree need WebDriverAgent. Without it the device is view-only. Wi-Fi is not used.
+- **Android emulators and phones.** Through `adb`. The live screen needs scrcpy's server, which you set up once.
+  An Android phone (as opposed to an emulator) was never checked on real hardware: its code paths are tested
+  against a fake adb server only.
+- **macOS apps.** One app window at a time, through the Accessibility API and ScreenCaptureKit. Every row of the
+  macOS app table in [Compatibility](docs/compatibility.md) is "expected", not verified. PhoneSimulator does not
+  move the Mac's pointer.
 
-**Agent cursor.** Every agent gesture -- tap, long press, swipe, drag, typing -- reaches the viewer before it lands, and
-the viewer's own pointer glides there first (`agent.cursor_lead_ms`), labelled with what the agent is doing --
-Tapping “Add”, Reading the screen, Thinking…, Building. After a real break it waits in a corner. Never the Mac's pointer. On a macOS app the same
-pointer is drawn over the app's own window on the Mac too, click-through and out of every capture.
+### The viewer
 
-**Screen understanding.** A snapshot is a few lines -- `e2 button "General" (201,319)` -- with refs that stay with their
-elements across scrolls, a digest, and diffs. `sim_act` plays up to 20 steps in one call and waits for text, its
-absence, or the screen to settle -- past a spinner or a pulsing dot that never stops. An app turned to landscape is
-read and touched in its own points, `sim_device rotate` turns a simulator, and a tap on what a tab bar, a toolbar or
-the keyboard covers is refused with how to reach it. See [Screen understanding](docs/screen-understanding.md).
+A page on `http://127.0.0.1:7466`, opened by `phonesimulator open` with a one-time code. It shows the device as
+H.264 (WebCodecs) or JPEG, accepts your touches and typing, and draws the agent's cursor before each gesture lands.
+It can also be embedded as an [iframe](docs/embedding/iframe.md) or as the
+[`<phone-simulator>` element](docs/embedding/web-component.md) from the npm package `@soflution/phonesimulator`.
+Chrome and Safari were checked. Firefox and Edge are expected to work.
 
-**Observe mode.** For a walkthrough on an account the agent must not change, `agent.observe` refuses a tap on what
-reads like Delete, Save, Send or Sign out -- in English and a dozen other languages, or styled destructive by its app --
-unless the call confirms it. See [Security](docs/security.md).
+### Other parts
 
-**Reading pixels.** A screen whose accessibility says nothing -- a game, a canvas, an app still loading -- reads as the
-text macOS's Vision finds in it, with refs to tap and text to wait for, and the viewer can outline what was read
-(`perception.ocr`). See [Read from pixels](docs/screen-understanding.md#read-from-pixels).
+- **Reading pixels** (`perception.ocr`): when accessibility returns nothing, a snapshot is built from the text that
+  macOS's Vision framework finds on the screen ([Screen understanding](docs/screen-understanding.md)).
+- **App SDK**: an app can link `PhoneSimulatorKit` to share its own view hierarchy in Debug builds on the simulator
+  ([The app SDK](docs/app-sdk.md)).
+- **Settings panel**: `phonesimulator open --settings`. Settings that decide what runs or who may reach the daemon
+  need a code from `phonesimulator settings confirm` ([Settings](docs/settings.md)).
+- **Embedding in a Python application**: [Python host applications](docs/embedding/python-fastapi.md).
 
-**App SDK.** An app under development can link **PhoneSimulatorKit**, a small Swift package, and call `PhoneSimulator.start()`:
-in a Debug build on the simulator it shares its own UIKit and SwiftUI views, so an icon-only button, a card with a tap
-gesture or a hand-drawn control reads by name, and `.phonesimulator("Settings")` names a SwiftUI view. Optional, and nothing
-of it is in a Release build. See [The app SDK](docs/app-sdk.md).
+## Your data
 
-**Real devices.** A cabled iPhone or iPad shows up beside the simulators, and an agent can switch to it
-(`sim_device list` and `choose`): its live screen over the cable; its apps, logs, look and
-location through Xcode's `devicectl`; and touching, typing and its element tree through WebDriverAgent, set up once
-with a click and signed by your project's own team -- a tap lands in about a third of a second. It is reached only over
-the cable, and what PhoneSimulator changes on it is put back when it is let go. See [Real devices](docs/real-devices.md).
+- **Telemetry.** None. The source contains no analytics or crash-reporting code and no update check. There is no
+  account.
+- **What leaves your Mac, and to whom.**
+  - *To your agent's model provider*: everything a tool returns. That is screen text, screenshots, device logs,
+    build errors and file paths. PhoneSimulator hands them to your MCP client, and the client sends them on.
+  - *To GitHub, on setup only*: the viewer's **Set up touch** or `phonesimulator wda setup` downloads the
+    WebDriverAgent source from `codeload.github.com` (one pinned commit, SHA-256 checked).
+    `phonesimulator android setup` downloads scrcpy's server 5.0.1 from `github.com` (size and SHA-256 checked).
+    The requests carry nothing about your Mac or your projects.
+  - *From the tools PhoneSimulator starts*: `uv` contacts PyPI or GitHub to install it. `xcodebuild`, Gradle and
+    `flutter` fetch what your project asks for. The 1Password and Bitwarden command-line tools talk to their own
+    services when `sim_login` is on.
+  - Everything else is on loopback or a Unix socket: the relay, the viewer, the helper and the cable to a device.
+- **What it writes on your Mac.**
 
-**Android.** Android emulators and phones sit beside the simulators, with the same viewer, cursor and tools: adb
-lists, starts and drives them, scrcpy's server -- set up once with a click -- shows the screen live, UI Automator reads
-it for snapshots, and `sim_build_run` and `sim_test` build a Gradle project with its own wrapper. A phone is never
-started or shut down, and what PhoneSimulator changes on it is put back. See [Android](docs/android.md).
+  | Path | Holds |
+  |---|---|
+  | `~/Library/Application Support/PhoneSimulator` | `config.toml`, the admin token (mode 0600), `tokens.json` (SHA-256 digests only), viewer sessions, remembered devices, saved flows, build results, helpers built on this Mac, a signing keychain if you ran `helper sign`, WebDriverAgent's source and builds, scrcpy's server |
+  | `~/.phonesimulator/run` | `daemon.json`, sockets, pid files, and `device-changes.json` (what was changed on a device and is still to be put back) |
+  | `~/Library/Logs/PhoneSimulator` | `daemon.log` (rotated at 8 MB) and the helpers' logs |
+  | `~/Movies/PhoneSimulator` | Recordings and `sim_matrix` screenshots, unless `recording.folder` names another folder |
+  | `~/Library/Developer/Xcode/DerivedData/PhoneSimulator-<scope>` | Build output, when build tools are on |
+  | Your project folder | A screenshot, when the agent passes `save_to` |
 
-**Flutter.** A Flutter app is built, tested and installed by the same tools -- `flutter build`, `flutter test` and
-its integration tests on the device, with a flavor and dart-defines kept off the command line -- and `sim_flutter`
-keeps it running for hot reload: each saved change on the device in about a second, or each compile error as
-`file:line` while the app keeps the code it had. See [Flutter](docs/flutter.md).
+- **Screenshots and recordings are not masked.** A password typed with `sim_login` or into a secure field is masked
+  in the text PhoneSimulator returns. If an app shows it in clear, a screenshot, a recording and the live viewer show
+  it too. Build logs and recordings on disk are stored as written.
+- **What it leaves on a device.**
+  - *iPhone or iPad*: the WebDriverAgent app, until `phonesimulator wda uninstall <udid>`.
+  - *Android*: scrcpy's server in `/data/local/tmp`, until `phonesimulator android clean`. A test APK installed by
+    a build stays until you remove it.
+  - *Simulators*: the simulators it created, named `PhoneSimulator · <project>`.
+  - Settings it changes on a real device (appearance, location and others) are recorded and put back when the
+    device is released. A setting it could not read first is not put back.
+- **An install from before the rename is moved.** On each start of the command, a folder named `Simtrail` or
+  `Rocketwright` in `~/Library/Application Support` or `~/Library/Logs`, and `~/.simtrail`, are renamed to
+  PhoneSimulator's names when PhoneSimulator has none yet. Simtrail's old paths become symbolic links.
 
-**Recording.** The viewer's Record button, `sim_record` or `phonesimulator record` keep a device's screen as an MP4, a GIF
-or both, with each touch drawn where it landed and a 9:41 status bar, and `preset: "pr"` keeps one small enough for
-a pull request. See [Recording](docs/recording.md).
+## Uninstall
 
-**Replayable flows.** `sim_flow save` keeps a walkthrough under a name -- steps and waits exactly as `sim_act` takes
-them -- as a readable JSON file in the project's state folder, and `sim_flow run` plays it again in one call, by any
-agent: each ref is found again by what it named, long flows are split into calls of 20 steps, and `{{email}}`-style
-variables are given at run time. A step that types into a secure field must type a variable, so a password is never
-kept, and the answer says each value as its name.
+```sh
+# 1. What was put on devices, while they are still connected
+phonesimulator wda uninstall <udid>      # each iPhone or iPad set up for touch
+phonesimulator android clean             # Android devices adb lists
 
-**Device matrix.** `sim_matrix` captures the same screen on several devices -- UDIDs, or presets such as
-`small_iphone`, `large_iphone`, `ipad` and `android` -- in light and dark and at a chosen text size, launching the app
-and playing a saved flow first. Each screenshot is saved in one folder beside a captioned contact sheet, every device
-gets back the look it had, and one another agent holds is skipped unless the call steals it.
+# 2. The daemon
+phonesimulator stop --daemon
 
-**Connectors.** PhoneSimulator's own native helper gives full control with nothing to install; idb_companion still can,
-and the simctl connector mirrors the screen view-only when neither is there, and says why. `auto` uses the fastest that
-works and falls back when one fails. More connectors plug in through an entry point. See
-[Connectors](docs/connectors.md).
+# 3. The MCP entry
+claude mcp remove phonesimulator         # Claude Code
 
-**Embedding.** An [iframe](docs/embedding/iframe.md) with a one-shot ticket, the
-[`<phonesimulator>` element](docs/embedding/web-component.md) themed with CSS custom properties, or PhoneSimulator
-[inside a Python application](docs/embedding/python-fastapi.md) with its own sign-in.
+# 4. The package and its files
+uv tool uninstall phonesimulator
+rm -rf ~/Library/Application\ Support/PhoneSimulator ~/.phonesimulator ~/Library/Logs/PhoneSimulator
+rm -rf ~/Library/Developer/Xcode/DerivedData/PhoneSimulator-*
+```
 
-**Settings panel.** `phonesimulator open --settings` puts every setting a click away in the viewer, a tab per section,
-saved for one project or all of them and applied before it says so. Settings that decide what runs or who may reach
-the daemon wait for a code from `phonesimulator settings confirm`. See [The settings panel](docs/settings.md).
+Then, by hand:
 
-**Doctor.** Checks Xcode, its Simulator frameworks, runtimes, the native helper and idb_companion, Device Hub and the
-desktop session, the text reader and an app's shared hierarchy, then proves a tap reaches a simulator. See [the doctor](docs/doctor.md).
+- remove the plugin in Claude Code (`/plugin`), if you installed it that way;
+- remove the `phonesimulator` entry from the MCP settings of each other client (`.cursor/mcp.json`,
+  `~/.codex/config.toml`);
+- delete the simulators named `PhoneSimulator · …` in Xcode's device list, if you do not want them;
+- delete `~/Movies/PhoneSimulator` if you do not want the recordings;
+- remove `phonesimulator-helper` from System Settings, Privacy & Security, Accessibility and Screen Recording, if
+  you allowed it there;
+- delete the symbolic links `~/Library/Application Support/Simtrail`, `~/Library/Logs/Simtrail` and `~/.simtrail`,
+  if you came from Simtrail.
 
-**Security.** Loopback only, a Host allowlist, exact Origin checks, CORS and framing only for origins you list, hashed
-scoped tokens, and one-shot codes in URL fragments. See [Security](docs/security.md).
+A copy started with `uvx` also stays in uv's cache (`uv cache clean phonesimulator`).
 
-**Sign-in from a password manager.** `sim_login` signs an app in with a login saved in 1Password -- or Bitwarden, or
-a program of yours -- searching every vault, for the account the person named and no other, and the agent never sees
-the password: it is typed straight into the app's secure field, masked in every answer and in the viewer, and refused
-in observe mode, while recording and on real devices unless allowed. Off until `login.sources` names a password manager.
-See [Signing in](docs/login.md).
+## Known limits
 
-**Build and test.** `sim_build_run` and `sim_test` build with xcodebuild for the agent's simulator, install and
-launch, and answer with only what failed and where -- each failing test named so it can be run again alone, and on
-another simulator when asked -- and with the folder, branch and commit they built. They build the git worktree the
-agent works in, with the configuration its scheme runs. Off by default, since they run commands: `phonesimulator config
-set build.tools true`.
+**Security** ([SECURITY.md](SECURITY.md) has the details)
 
-## Measure the token cost
+- **macOS apps widen what an agent reaches.** With macOS app targets on (the default), launch arguments chosen by
+  the agent are passed to the app it relaunches. They are only checked for count and length. For some apps a launch
+  argument is enough to run code, and `build.tools` being off does not prevent this.
+- **`sim_login` trusts the app name the agent gives.** It does not check which app or page is on the screen before
+  it types the password. Leave `login.sources` empty unless you need it.
+- **`sim_app open_url` refuses a short list of schemes** (`file`, `data`, `javascript`, `about`, settings URLs,
+  Android `intent` and `content`). Any other scheme is opened, including `tel:` and `shortcuts:` on a real iPhone.
+- **Agent tokens do not expire.** A token is revoked when its MCP client exits normally. After a crash or a kill it
+  stays valid until `phonesimulator token revoke`.
+- **Observe mode is a guard against slips**, limited to `sim_act`, `sim_flow`, `sim_matrix` and `sim_login`.
 
-`benchmarks/tool_budget.py` calls each read-only tool through the same MCP relay a client uses and prints each answer's
-bytes, estimated tokens and latency on your own screens; see [the token budget example](examples/token-budget/).
-Measured with PhoneSimulator 2.4.0 on an iOS simulator using the native connector, showing Settings → General:
-30 calls per tool after a separate initial round and 3 warmup rounds (2026-10-29). Host and device details are omitted
-from the public report for privacy.
+**What was not checked**
 
-| Call | Tool | Bytes | Tokens (est.) | p50 ms | p95 ms |
-|---|---|---:|---:|---:|---:|
-| device info | `sim_device` | 275 | 49 | 260.1 | 282.9 |
-| snapshot, full | `sim_snapshot` | 561 | 112 | 74.3 | 83.3 |
-| snapshot, diff of an unchanged screen | `sim_snapshot` | 83 | 5 | 66.5 | 73.5 |
-| screenshot, 400 px wide | `sim_screenshot` | 55958 | 469 | 15.5 | 17.0 |
-| screenshot, 1200 px wide | `sim_screenshot` | 251484 | 4181 | 24.2 | 25.8 |
+- **Platforms.** Android phones, macOS app targets, Firefox, Edge, Codex, Cursor, the Claude Code plugin and
+  macOS 15 are "expected" in [Compatibility](docs/compatibility.md): nobody checked them end to end.
+- **The verification dates** in that table (September and October 2026) are the maintainer's own checks on one Mac,
+  made before the repository was public. No third party reproduced them.
+- **Performance.** The only measurements with a published method and raw data are in
+  [docs/performance.md](docs/performance.md). They were taken on 29 October 2026 with version 2.4.0, which was never
+  published, on one simulator screen and one iPhone. Earlier versions of this README gave other figures (41 ms to
+  act and read, 57 ms for a first screen, 17 s for a new simulator). No benchmark in this repository produces them,
+  so they were removed.
+- **Token savings.** Token counts in the performance report are estimates (text length divided by 4, image pixels
+  divided by 750), not billed usage.
+- **Comparisons.** [Comparison](docs/comparison.md) describes other tools from their own documentation as read on
+  15 September 2026. It was not rechecked since, and nothing in it is a benchmark.
 
-On a physical iOS device over USB with WebDriverAgent, the same 30-round run measured 199 estimated tokens for a
-full snapshot (p50 859.1 ms), 5 for an unchanged-screen diff (817.9 ms), and 469 for a 400-pixel screenshot (31.4 ms).
+**Behaviour**
 
-Bytes are the whole answer, an image's base64 included; tokens are estimates (text at about 4 characters a token,
-an image at about 750 pixels a token), not billed usage or whole-task costs. All measured calls succeeded. See the
-[performance report](docs/performance.md) for real-iPhone results, initial-call timings, raw samples and the older
-baseline. Different connectors and environments make these separate observations, not a before/after speedup claim.
-
-## Compatibility
-
-| | Expected to work |
-|---|---|
-| macOS | 26 (15 with Xcode 16.4, view-only) |
-| Xcode | 26 and 27 |
-| Connectors | native helper (full control), idb_companion 1.5 (full control), simctl (view-only) |
-| Real devices | an iPhone or iPad that Xcode's `devicectl` reaches, by cable (view-only without WebDriverAgent) |
-| Android | emulators and phones adb reaches, with the Android SDK; scrcpy 5.0.1 for the live screen; Gradle builds |
-| App SDK | Debug builds on the iOS Simulator, iOS 16 or later |
-| Clients | Claude Code, Codex, Cursor, any stdio MCP client |
-| Browsers | Chrome, Safari, Firefox, Edge |
-
-Rows checked on real hardware are marked verified, with the date, in [Compatibility](docs/compatibility.md).
-
-From 1.0 the tools, the protocol, the embedding API, the viewer package, settings and the command line are held to
-[what PhoneSimulator promises not to break](docs/stability.md): a release adds, and never breaks; 2.0 broke nothing.
-Connectors are the exception, and pin a minor version.
+- **Tests in CI use fakes.** No test in CI starts a simulator, a device, Xcode or adb. The tests that drive real
+  devices (`make live`) run only on a maintainer's Mac.
+- **A snapshot is what accessibility exposes.** A custom-drawn control with no accessibility label is missing or
+  unnamed, unless the app links the SDK or `perception.ocr` reads it from pixels.
+- **On a real device a snapshot is slow.** The 29 October 2026 run measured about 0.86 s (median) for a full
+  snapshot through WebDriverAgent, against about 0.07 s on a simulator.
+- **The viewer's interface is in English only.**
+- **Versions before 3.9.0 were never published.** [Stability](docs/stability.md) and some other pages mention 1.0,
+  2.0 and other earlier versions: they belong to the project's private history. The changelog starts at 3.9.0.
+- **There is no published roadmap.**
 
 ## Documentation
 
-[Everything](docs/README.md): getting started, clients, embedding, screen understanding, connectors, security,
-architecture, and the reference for [tools](docs/reference/tools.md), [configuration](docs/reference/configuration.md),
-the [command line](docs/reference/cli.md) and the [protocol](docs/reference/protocol.md).
-
-## Roadmap
-
-How PhoneSimulator relates to other tools is in [Comparison](docs/comparison.md).
+[The documentation index](docs/README.md) covers getting started, each client, real devices, Android, macOS apps,
+Flutter, recording, embedding, security and architecture. The reference pages for
+[tools](docs/reference/tools.md), [configuration](docs/reference/configuration.md) and the
+[command line](docs/reference/cli.md) are generated from the code.
 
 ## Contributing
 
-Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md); AI
-coding agents read [AGENTS.md](AGENTS.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
-Questions go to [Discussions](https://github.com/Soflutionltd/phonesimulator/discussions).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Bugs and questions go to
+[Issues](https://github.com/Soflutionltd/phonesimulator/issues). Security reports follow [SECURITY.md](SECURITY.md).
 
 ## License
 
 [Apache-2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
-PhoneSimulator is an independent project, not affiliated with Apple or Anthropic. iOS, iPhone, Xcode and Simulator are
-trademarks of Apple Inc.; Claude and Claude Code are trademarks of Anthropic PBC.
+PhoneSimulator is an independent project, not affiliated with Apple or Anthropic. iOS, iPhone, Xcode and Simulator
+are trademarks of Apple Inc. Claude and Claude Code are trademarks of Anthropic PBC.
