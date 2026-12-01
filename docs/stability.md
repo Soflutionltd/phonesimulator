@@ -2,7 +2,7 @@
 
 PhoneSimulator is used in ways that outlive a single version: an agent calls its **tools**, a page speaks its **protocol**
 and embeds its **viewer**, a host application embeds its **Python API** or shares its daemon, and a script runs its
-**command line**. Each of those is a promise to somebody who is not in this repository, so each is written down here —
+**command line**. Each of those is a promise to somebody who is not in this repository, so each is written down here:
 what is covered, what is not, and what happens when one has to change.
 
 This page is the policy. The surface check holds the code to it, and [the changelog](../CHANGELOG.md) says what each
