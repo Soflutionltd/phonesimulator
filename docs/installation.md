@@ -6,7 +6,7 @@
 |---|---|
 | A Mac with Apple Silicon and a logged-in desktop session | Simulators; they do not show over SSH |
 | Xcode 26 or later, with an iOS runtime | Everything (`xcode-select -p` names the one used) |
-| [uv](https://docs.astral.sh/uv/) or Homebrew | Installing and running PhoneSimulator (Python 3.10 or later; Homebrew brings its own) |
+| [uv](https://docs.astral.sh/uv/) | Installing and running PhoneSimulator (Python 3.10 or later) |
 | idb_companion 1.5, optional | Another way to touch the screen and read it; PhoneSimulator's own helper needs no install |
 | An iPhone or iPad in Developer Mode, optional | A [real device](real-devices.md); touching it needs WebDriverAgent, built with your own development team |
 
@@ -14,28 +14,26 @@
 
 ## Install PhoneSimulator
 
-As a command on your `PATH` (recommended):
+As a command on your `PATH` (recommended), from [PyPI](https://pypi.org/project/phonesimulator/):
+
+```sh
+uv tool install phonesimulator
+```
+
+Or run it without installing, as MCP client configurations do:
+
+```sh
+uvx --from phonesimulator==3.13.0 phonesimulator doctor
+```
+
+Or from the repository's default branch, built from source:
 
 ```sh
 uv tool install git+https://github.com/Soflutionltd/phonesimulator
 ```
 
-Or with [Homebrew](https://github.com/Soflutionltd/homebrew-tap):
-
-```sh
-brew install soflutionltd/tap/phonesimulator
-```
-
-The formula builds PhoneSimulator from its PyPI release in its own Python 3.13 environment, so the first install compiles a
-few Python extensions and takes a few minutes. The tap picks up a new release once it has been on PyPI for a day;
-`brew upgrade phonesimulator` then brings it. An MCP client can run this install's command in place of `uvx`:
-`claude mcp add phonesimulator -- phonesimulator mcp`.
-
-Or run it without installing, as MCP client configurations do:
-
-```sh
-uvx --from git+https://github.com/Soflutionltd/phonesimulator phonesimulator doctor
-```
+An install from git is not pinned to a release and has no prebuilt helper: see [The native helper](#the-native-helper).
+There is no Homebrew formula.
 
 Or as a library in a Python project that embeds it (see [Python host applications](embedding/python-fastapi.md)):
 
@@ -43,15 +41,15 @@ Or as a library in a Python project that embeds it (see [Python host application
 uv add "git+https://github.com/Soflutionltd/phonesimulator"
 ```
 
-PhoneSimulator is [on PyPI](https://pypi.org/project/phonesimulator/). The viewer's page is built into the package, so none of
-these needs Node.
+The viewer's page is built into the package, so none of these needs Node.
 
 ## The native helper
 
 PhoneSimulator touches, reads and streams a simulator's screen with its own helper, `phonesimulator-helper`
 ([Connectors](connectors.md#native)). The wheel on PyPI carries it, built for both Mac architectures, so `uv tool
-install` and `uvx` need nothing more. An install without it -- Homebrew's, which builds from source, or a git checkout
--- builds it once with the Xcode it uses:
+install phonesimulator` and `uvx --from phonesimulator==<version>` need nothing more. The helper in the wheel is signed ad
+hoc: it has no Developer ID signature and is not notarized. An install without it (one from
+`git+https://github.com/...`, or a git checkout) builds it once with the Xcode it uses:
 
 ```sh
 phonesimulator helper build     # a minute or two; kept in the state folder, under helpers/
@@ -103,13 +101,5 @@ version until it is restarted.
 
 ## Uninstall
 
-Remove WebDriverAgent from each real device it was set up on first, with `phonesimulator wda uninstall <udid>`, or in the
-device's Settings › General › VPN & Device Management. Then:
-
-```sh
-uv tool uninstall phonesimulator
-rm -rf ~/Library/Application\ Support/PhoneSimulator ~/.phonesimulator ~/Library/Logs/PhoneSimulator
-```
-
-Recordings stay in `~/Movies/PhoneSimulator` until you remove them. Devices PhoneSimulator created are named `PhoneSimulator · …` in
-Xcode's device list; delete them there if you no longer want them.
+The [README](../README.md#uninstall) lists every step: what to remove from devices first, the daemon, the MCP entry,
+the package, its folders, the simulators it created and the recordings.

@@ -15,7 +15,7 @@ comes in the package.
 ## 1. Install and check the Mac
 
 ```sh
-uv tool install git+https://github.com/Soflutionltd/phonesimulator    # or: brew install soflutionltd/tap/phonesimulator
+uv tool install phonesimulator
 phonesimulator doctor
 ```
 

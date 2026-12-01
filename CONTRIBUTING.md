@@ -4,7 +4,8 @@ Thanks for helping. Bug reports, compatibility reports, docs fixes, connectors a
 
 ## Before you start
 
-- Questions and ideas go to [Discussions](https://github.com/Soflutionltd/phonesimulator/discussions).
+- Questions and ideas go to [Issues](https://github.com/Soflutionltd/phonesimulator/issues). GitHub Discussions are not
+  enabled on this repository.
 - Bugs and compatibility reports go to [issues](https://github.com/Soflutionltd/phonesimulator/issues/new/choose).
   Please attach the output of `phonesimulator doctor --json`.
 - For anything larger than a small fix, open an issue first so we can agree on the approach.

@@ -2,7 +2,8 @@
 
 - **Something isn't working?** Run `phonesimulator doctor` first; most setup problems show up there with a fix.
   Then check [Troubleshooting](docs/troubleshooting.md).
-- **Questions, ideas, show and tell:** [Discussions](https://github.com/Soflutionltd/phonesimulator/discussions).
+- **Questions and ideas:** [open an issue](https://github.com/Soflutionltd/phonesimulator/issues). GitHub Discussions
+  are not enabled on this repository.
 - **Bugs:** [open a bug report](https://github.com/Soflutionltd/phonesimulator/issues/new?template=bug.yml).
 - **Works (or doesn't) on your Xcode, macOS or MCP client:**
   [send a compatibility report](https://github.com/Soflutionltd/phonesimulator/issues/new?template=compatibility-report.yml)
