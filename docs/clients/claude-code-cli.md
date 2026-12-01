@@ -11,7 +11,9 @@ Claude Code drives the simulator through PhoneSimulator's MCP tools; you watch, 
 
 The plugin brings:
 
-- the tools, from `phonesimulator mcp` run with uvx at the release's tag;
+- the tools, from `phonesimulator mcp` run with `uvx --from git+https://github.com/Soflutionltd/phonesimulator`: the
+  repository's default branch, not pinned to a release, built from source. A build from source has no prebuilt
+  helper, so run `phonesimulator helper build` once ([Installation](../installation.md#the-native-helper));
 - four [workflow skills](skills.md): interaction, setup/recovery, builds/tests and evidence capture;
 - **`/phonesimulator:open`**, which opens this project's viewer.
 
@@ -22,7 +24,7 @@ instead, start Claude Code with `claude --plugin-dir plugins/phonesimulator`.
 ## Install without the plugin
 
 ```sh
-claude mcp add phonesimulator -- uvx --from git+https://github.com/Soflutionltd/phonesimulator phonesimulator mcp
+claude mcp add phonesimulator -- uvx --from phonesimulator==3.13.0 phonesimulator mcp
 ```
 
 `--scope project` (before the name) writes it to the project's `.mcp.json`, for everyone working on it. The tools are
@@ -34,7 +36,7 @@ named `mcp__phonesimulator__sim_snapshot` and so on.
 folder as the only place `sim_app install` and the build tools may reach. To choose otherwise:
 
 ```sh
-claude mcp add phonesimulator -- uvx --from git+https://github.com/Soflutionltd/phonesimulator \
+claude mcp add phonesimulator -- uvx --from phonesimulator==3.13.0 \
   phonesimulator mcp --scope my-app --root /Users/me/Projects/my-app
 ```
 

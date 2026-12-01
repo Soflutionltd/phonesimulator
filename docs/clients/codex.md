@@ -5,7 +5,7 @@ Add PhoneSimulator to `~/.codex/config.toml`:
 ```toml
 [mcp_servers.phonesimulator]
 command = "uvx"
-args = ["--from", "git+https://github.com/Soflutionltd/phonesimulator", "phonesimulator", "mcp"]
+args = ["--from", "phonesimulator==3.13.0", "phonesimulator", "mcp"]
 tool_timeout_sec = 900
 ```
 
@@ -16,7 +16,8 @@ tool_timeout_sec = 900
   itself, and a long build answers with a `build_id` to wait on.
 - **Watch**: `phonesimulator open` in the same folder.
 
-A copy of this configuration is in [examples/codex](../../examples/codex/).
+[examples/codex](../../examples/codex/) holds the same configuration, running the repository's default branch instead of
+a pinned release.
 
 Install the matching [four workflow skills](skills.md) into your app project's `.agents/skills` for interaction,
 setup/recovery, builds/tests and evidence capture. MCP configuration alone does not install them.

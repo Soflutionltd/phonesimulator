@@ -2,7 +2,7 @@
 
 ## Start
 
-- [Getting started](getting-started.md) -- from nothing to an agent tapping through an app, in a few minutes
+- [Getting started](getting-started.md) -- from an install to an agent tapping through an app
 - [Installation](installation.md) -- requirements, installing and updating, where files live
 - [Troubleshooting](troubleshooting.md) and [the doctor](doctor.md)
 
@@ -22,8 +22,8 @@
 - [Flutter](flutter.md) -- a Flutter app built, tested and installed by the same tools, and kept running for hot
   reload
 - [Recording](recording.md) -- a screen as an MP4 or a GIF, with each touch drawn, and a demo in a pull request
-- [Signing in](login.md) -- an app signed in from 1Password, Bitwarden or a program of yours, the agent never seeing
-  the password
+- [Signing in](login.md) -- an app signed in from 1Password, Bitwarden or a program of yours, without the password
+  being returned to the agent
 
 ## Change its settings
 
