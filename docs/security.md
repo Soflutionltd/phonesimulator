@@ -1,8 +1,10 @@
 # Security
 
 PhoneSimulator runs a daemon on your Mac that can boot simulators, touch their screens, install and launch apps, drive an
-iPhone or iPad you connect and pick, record screens, and -- when build tools are on -- run `xcodebuild`. This page is
-what it defends against, and how.
+iPhone or iPad you connect and pick, drive Android devices and macOS apps, record screens, and, when build tools are
+on, run `xcodebuild`, Gradle and `flutter`. This page is what it defends against, and how. The weaknesses known in
+the current version are listed in [SECURITY.md](../SECURITY.md#what-it-protects-and-what-it-does-not); read them
+with this page.
 
 ## What is trusted
 
@@ -16,7 +18,7 @@ what it defends against, and how.
 - **Web pages in your browser.** A server on `127.0.0.1` is reachable from every page you have open: a page can post to
   it, frame it, open sockets to it, or point its own domain at `127.0.0.1` and read it as its own.
 - **Other processes' URLs and logs.** A secret in a URL or a process's arguments can leak into logs, history and `ps`.
-- Anything on the network: v0.1 listens on loopback only.
+- Anything on the network: the daemon listens on loopback only.
 
 Out of scope: an attacker already running code as your user, and denial of service from the local machine.
 
@@ -114,12 +116,18 @@ SHA-256 of its token, which only the daemon -- keeping that digest -- and the ho
 
 ## What an agent can reach
 
+- **macOS apps, by default.** `mac.apps.enabled` and `mac.apps.agents_choose` are on by default: an agent may choose
+  any running app with a Dock icon as its device, and `sim_app launch` with `relaunch: true` quits it and starts it
+  again with the arguments the agent gives, checked only for count and length. For some apps a launch argument is
+  enough to run code, so the rule below that commands run only while `build.tools` is on does not hold for this path.
+  Turn macOS apps off when you do not use them: `phonesimulator config set mac.apps.enabled false`.
 - **Its scope's device only**, through the tool whitelist; the screen socket accepts only the protocol's input
   messages. The one exception is where tests run: `sim_test`'s `destination` may send them to another available iOS
   simulator on this Mac for the scope's Xcode -- never one another scope is running, one another scope's tests are
   running on, or one another process on the Mac has claimed -- and PhoneSimulator neither shows nor drives it.
-- **URLs**: `sim_app open_url` refuses `file:`, `data:`, `javascript:` and `about:` URLs and the device's settings
-  URLs.
+- **URLs**: `sim_app open_url` refuses `file:`, `data:`, `javascript:` and `about:` URLs, the device's settings
+  URLs, and Android's `intent:` and `content:`. It is a deny list: any other scheme is opened, `tel:` and
+  `shortcuts:` on a real iPhone among them.
 - **Installs**: a built `.app` inside a folder its token names, the scope's DerivedData or Xcode's -- with every link
   followed before the check.
 - **Commands**: builds and tests run `xcodebuild` only while `build.tools` is on (off by default), in the folder its
@@ -220,9 +228,10 @@ on from a page takes a code from the terminal. See [Real devices](real-devices.m
   stream, which upstream binds to every interface, is changed to bind there too; the change is made by exact text and a
   source that does not match is refused. The Mac reaches both through usbmuxd over the cable, so nothing on the
   device's network can.
-- **Changes are put back.** What PhoneSimulator changes on a device is read first and put back when it is let go; each
-  change is written to `device-changes.json` in the run folder (0600) as it is made, so a start after a crash puts it
-  back.
+- **Changes are put back, when they could be read.** What PhoneSimulator changes on a device is read first and put
+  back when it is let go; each change is written to `device-changes.json` in the run folder (0600) as it is made, so a
+  start after a crash puts it back. A setting whose value could not be read first is changed and not put back. The
+  WebDriverAgent app stays installed until `phonesimulator wda uninstall`.
 
 ## Recordings
 
@@ -241,9 +250,18 @@ file and folder that are yours and nobody else may write to, naming a process of
 
 ## What leaves your Mac
 
-Nothing, from PhoneSimulator itself, but one download you ask for: setting WebDriverAgent up fetches its pinned release
-from GitHub, once. What an agent sees -- snapshots, screenshots, logs -- goes to the agent's model provider
-as the agent's client sends it.
+From PhoneSimulator itself, two downloads, each only when you ask for it:
+
+- setting WebDriverAgent up fetches its pinned commit from `codeload.github.com`, checked by SHA-256;
+- `phonesimulator android setup` (or the viewer's Set up touch on an Android device) fetches scrcpy's server 5.0.1
+  from `github.com`, checked by size and SHA-256.
+
+There is no telemetry and no update check. The tools PhoneSimulator starts make their own requests: `uv` when it
+installs the package, `xcodebuild`, Gradle and `flutter` when they build, and the password managers' command-line
+tools when `sim_login` is on. An MCP entry that runs `uvx --from git+https://github.com/Soflutionltd/phonesimulator`
+(the Claude Code plugin's) fetches the repository's default branch, unpinned.
+
+What an agent sees (snapshots, screenshots, logs) goes to the agent's model provider as the agent's client sends it.
 
 ## Reporting
 
