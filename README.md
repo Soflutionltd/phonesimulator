@@ -13,6 +13,7 @@ iPads, Android emulators and phones, and macOS apps. It runs on a Mac with Xcode
 [![PyPI](https://img.shields.io/pypi/v/phonesimulator?label=PyPI)](https://pypi.org/project/phonesimulator/)
 [![CI](https://github.com/Soflutionltd/phonesimulator/actions/workflows/ci.yml/badge.svg)](https://github.com/Soflutionltd/phonesimulator/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Soflutionltd/phonesimulator MCP server](https://glama.ai/mcp/servers/Soflutionltd/phonesimulator/badges/score.svg)](https://glama.ai/mcp/servers/Soflutionltd/phonesimulator)
 
 <img src="docs/media/hero.gif" width="100%"
   alt="A Claude Code session driving a calendar app on an iPhone 17 simulator in the viewer: it opens an event, scrolls
