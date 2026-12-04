@@ -772,6 +772,21 @@ async def test_an_agent_lists_the_devices_it_could_use_and_switches_to_one_its_v
     )
 
 
+async def test_boot_with_a_udid_starts_that_device_and_not_the_agent_s_own(tmp_path: Path) -> None:
+    rig = DeviceRig(tmp_path, phones=FakePhoneBackend(), phone=FakeConnector("phone", kinds=frozenset({"physical"})))
+    booted = said(await use(rig, "sim_device", {"action": "boot", "udid": PHONE_UDID}))
+    assert booted.startswith("Test iPhone · iOS 26.3 · ready") and f"udid {PHONE_UDID}" in booted
+    assert rig.manager.instance(CALLER.scope, PHONE_UDID) is not None
+    own = said(await use(rig, "sim_device", {"action": "boot"}))
+    assert f"udid {made(1)}" in own, "without a udid, the agent's own device"
+    assert await use(rig, "sim_device", {"action": "boot", "udid": ""}) == text(
+        "boot takes the udid of a device sim_device list shows, or none for your own", error=True
+    )
+    rig.config.set(real_devices_agents_choose=False)
+    refused = await use(rig, "sim_device", {"action": "boot", "udid": PHONE_UDID})
+    assert refused == text(rig.copy.agents_may_not_choose(), error=True)
+
+
 async def test_an_agent_is_refused_a_real_device_the_settings_keep_for_a_person_and_one_that_is_not_there(
     tmp_path: Path,
 ) -> None:

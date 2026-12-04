@@ -433,6 +433,20 @@ async def _rotate(args: dict[str, Any], ctx: ToolContext) -> Result:
 _ROTATION_NAMES = {"portrait_upside_down": "upside_down"}
 
 
+async def _boot(args: dict[str, Any], ctx: ToolContext) -> DeviceInstance:
+    """Start the agent's device -- or, given a ``udid``, that device, brought up beside it as `ready_device` does: the
+    agent's own stays its own, and ``choose`` is what switches to it."""
+    udid = args.get("udid")
+    if udid is None:
+        return await ready_device(ctx)
+    if not isinstance(udid, str) or not udid:
+        raise ToolRefused("boot takes the udid of a device sim_device list shows, or none for your own")
+    refused = _agents_may_not_choose(udid, ctx)
+    if refused is not None:
+        raise ToolRefused(refused)
+    return await ready_device(ctx, udid)
+
+
 async def _info(ctx: ToolContext) -> str:
     """The agent's device as it runs now, or why there is none -- then who is asking, and who else works on it."""
     said = await _device_info(ctx)
@@ -495,7 +509,7 @@ async def run(args: dict[str, Any], ctx: ToolContext) -> Result:
     if action == "info":
         return text(f"{await _info(ctx)}\n{VERSION_LINE}")
     if action == "boot":
-        return text(device_line(await ready_device(ctx)))
+        return text(device_line(await _boot(args, ctx)))
     if action == "restart":
         return await _restart(ctx)
     if action == "rotate":
