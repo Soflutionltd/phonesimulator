@@ -10,6 +10,7 @@ Every command answers `--help`. A refusal a person can act on -- a setting, a sc
 | `phonesimulator mcp` | Serve the agent tools over stdio, for an MCP client |
 | `phonesimulator login` | Sign the project's app in with a login from your password manager, asked from this terminal |
 | `phonesimulator open` | Open this project's simulator viewer in the browser |
+| `phonesimulator warm` | Boot a project's simulator ahead of time, so the first call is instant |
 | `phonesimulator stop` | Stop a project's device session, and the daemon when asked |
 | `phonesimulator doctor` | Check this Mac for what PhoneSimulator needs |
 | `phonesimulator config` | Show or change PhoneSimulator's settings |
@@ -114,6 +115,16 @@ Open this project's simulator viewer in the browser.
 | `--print` | print the URL instead of opening it |
 | `--settings` | let this page change the project's settings |
 | `--device UDID` | show this device in the tab, instead of following the project's own |
+
+## `phonesimulator warm`
+
+Boot a project's simulator ahead of time, so the first call is instant.
+
+| Argument | Meaning |
+|---|---|
+| `FOLDER` | the project's folder, instead of this one |
+| `--scope SCOPE` | for this scope, instead of this folder's project |
+| `--no-wait` | ask for it and return at once |
 
 ## `phonesimulator stop`
 

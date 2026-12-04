@@ -10,6 +10,7 @@ import copy
 import os
 import signal
 import sys
+import time
 import webbrowser
 from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass
@@ -110,6 +111,9 @@ class CliContext:
     #: Where the Mac's applications are, Android Studio's JDK among them.
     applications: Path = Path("/Applications")
     python: str = sys.executable
+    #: The clock and the wait a command that waits for a device goes by (`phonesimulator warm`).
+    clock: Callable[[], float] = time.monotonic
+    sleep: Callable[[float], None] = time.sleep
 
     @classmethod
     def from_process(cls) -> CliContext:

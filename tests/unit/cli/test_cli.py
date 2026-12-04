@@ -1329,3 +1329,58 @@ def test_a_stopping_daemon_is_waited_for_until_it_stops_answering_or_the_wait_ru
     assert now[0] == 1.0
     here.daemon.up = False
     assert stop_command.wait_stopped(client) is True
+
+
+# -- warm ------------------------------------------------------------------------------------------------------------
+
+
+def status_of(state: str, reason: str | None = None) -> dict[str, Any]:
+    return {"device": {"name": "PhoneSimulator · Notes", "state": state, "reason": reason}}
+
+
+def test_warm_boots_the_project_s_simulator_ahead_of_time_and_waits_until_it_is_ready(tmp_path: Path) -> None:
+    here = Terminal(tmp_path)
+    path = f"/api/v1/scopes/{Scope.for_folder(here.cwd).id}"
+    here.daemon.answers[("POST", path)] = status_of("booting")
+    now = [100.0]
+
+    def sleep(seconds: float) -> None:
+        now[0] += 4.0
+        here.daemon.answers[("GET", path)] = status_of("ready")
+
+    here.ctx.clock, here.ctx.sleep = (lambda: now[0]), sleep
+    assert here("warm") == 0
+    assert here.said() == ["Notes: PhoneSimulator · Notes is ready (4.0 s)"]
+    assert here.daemon.made("POST", path) == [{}], "brought up as a first call or a viewer would"
+    adopt = f"/api/v1/admin/scopes/{Scope.for_folder(here.cwd).id}/adopt"
+    assert here.daemon.made("POST", adopt), "given the device of a folder above it first, when one has one"
+
+
+def test_warm_names_another_folder_or_scope_returns_at_once_when_asked_and_says_what_went_wrong(
+    tmp_path: Path,
+) -> None:
+    here = Terminal(tmp_path)
+    other = tmp_path / "Mail"
+    other.mkdir()
+    mail = f"/api/v1/scopes/{Scope.for_folder(other).id}"
+    here.daemon.answers[("POST", mail)] = status_of("booting")
+    assert here("warm", str(other), "--no-wait") == 0
+    assert here.said()[-1].startswith("Mail: PhoneSimulator · Notes is booting (")
+    assert not here.daemon.made("GET", mail), "not waited for"
+    assert here("warm", str(tmp_path / "nowhere")) == 2 and "is not a folder" in here.err.getvalue()
+    here.daemon.answers[("POST", "/api/v1/scopes/demo")] = status_of("failed", "the simulator could not boot")
+    assert here("warm", "--scope", "demo") == 1
+    assert "the simulator could not boot" in here.err.getvalue()
+    assert not [path for _, path, _ in here.daemon.requests if path.endswith("/adopt") and "demo" in path]
+    now = [0.0]
+
+    def sleep(seconds: float) -> None:
+        now[0] += 60.0
+
+    here.ctx.clock, here.ctx.sleep = (lambda: now[0]), sleep
+    here.daemon.answers[("POST", "/api/v1/scopes/slow")] = status_of("booting")
+    here.daemon.answers[("GET", "/api/v1/scopes/slow")] = status_of("booting")
+    assert here("warm", "--scope", "slow") == 1, "still booting once the wait is spent"
+    here.daemon.answers[("POST", "/api/v1/scopes/none")] = {}
+    assert here("warm", "--scope", "none", "--no-wait") == 0
+    assert here.said()[-1].startswith("none: its device is not started (")
