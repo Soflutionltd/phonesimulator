@@ -22,6 +22,21 @@ Dates of 3.9.0 to 3.11.8 are those of the commits that set each version.
 
 ## [Unreleased]
 
+### Added
+
+- `sim_device boot`, `choose`, and `info` on a running device end with a `viewer:` link, the one
+  `phonesimulator open --print` prints, so an agent shows the person the device at once.
+- `device.keep_booted` (1 by default): the simulators used last stay booted when idle, so the next call answers in
+  milliseconds instead of booting one again (about 11 s). `device.max_booted` still caps how many run.
+- `device.inherit_parent` (on by default): a folder with no simulator yet uses the simulator of the nearest folder
+  above it that has one, rather than a new one being created and booted (about 20 s). The home folder and the
+  folders above it are never used.
+- `phonesimulator warm [FOLDER]` boots a project's simulator ahead of time and waits until it is ready.
+
+### Fixed
+
+- `sim_device boot` with a `udid` started the agent's own device instead of the one named.
+
 ### Changed
 
 - `sim_device list` only counts the simulators that are shut down, by runtime, instead of spelling each one out: on a

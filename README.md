@@ -71,7 +71,9 @@ Requirements:
   `phonesimulator stop --daemon` (add `--force` when other projects still use it), a signal or a restart of the Mac.
   It installs no launch agent, login item or scheduled job. A device nobody uses is shut down after 15 minutes by
   default (`device.idle_minutes`), or 30 minutes after the last tool call while an agent's client is still
-  connected (`device.agent_idle_minutes`). The daemon itself has
+  connected (`device.agent_idle_minutes`). The exception is the simulator used last, which stays booted
+  (`device.keep_booted`, 1 by default) so the next call finds it at once. It keeps about 2.5 to 3 GB of memory
+  in use ([Fast start](#fast-start)). The daemon itself has
   no idle exit.
 - **No automatic update, with one exception.** PhoneSimulator does not check for new versions. An MCP entry that
   runs `uvx --from git+https://github.com/Soflutionltd/phonesimulator` is not pinned: it runs whatever the default
@@ -222,7 +224,8 @@ signing team ([Real devices](docs/real-devices.md)). [Getting started](docs/gett
 ### Devices
 
 - **iOS Simulator.** Full control through the packaged helper. Each project gets its own simulator, and all git
-  worktrees of a repository share it. At most 2 simulators are booted at once (`device.max_booted`).
+  worktrees of a repository share it. A folder inside a project that already has a simulator uses that one rather
+  than getting a new one (`device.inherit_parent`). At most 2 simulators are booted at once (`device.max_booted`).
 - **Real iPhone or iPad, by cable.** The screen, apps, logs, appearance and location through Xcode's `devicectl`.
   Touch, typing and the element tree need WebDriverAgent. Without it the device is view-only. Wi-Fi is not used.
 - **Android emulators and phones.** Through `adb`. The live screen needs scrcpy's server, which you set up once.
@@ -231,6 +234,57 @@ signing team ([Real devices](docs/real-devices.md)). [Getting started](docs/gett
 - **macOS apps.** One app window at a time, through the Accessibility API and ScreenCaptureKit. Every row of the
   macOS app table in [Compatibility](docs/compatibility.md) is "expected", not verified. PhoneSimulator does not
   move the Mac's pointer.
+
+### Fast start
+
+How long an agent waits for its simulator depends on where it stands. Measured on an Apple Silicon Mac with
+iOS 26.5, from the `sim_device boot` call to its answer, through a direct MCP client:
+
+| The simulator is | Wait |
+| --- | --- |
+| booted and already attached by PhoneSimulator | 5 to 50 ms |
+| booted, not yet attached (after the daemon restarted) | about 1.8 s |
+| shut down | about 10.5 to 12 s, set by `simctl boot` and SpringBoard; attaching adds about 1.6 s of it |
+| new, for a folder inside a project that has one | about 0.2 s: it uses the project's simulator |
+| new, for a project with none | about 20 s: it is created, then booted for the first time |
+
+What keeps the wait short:
+
+- **The simulator used last stays booted.** `device.keep_booted` (1 by default, up to 8) exempts the simulators
+  used last from the idle shutdown. `device.max_booted` still caps how many run. Each booted simulator keeps 2.5 to
+  3 GB of memory in use (measured with `top`, summed over its processes). Set `device.keep_booted` to 0 to shut
+  every idle simulator down, as 3.13.0 did.
+- **A subfolder uses its project's simulator.** With `device.inherit_parent` on (the default), a folder with no
+  simulator yet is given the simulator of the nearest folder above it that has one. The home folder and the folders
+  above it are never used: a session started there once would otherwise hand its simulator to every project.
+- **The answer carries the viewer link.** `sim_device boot`, `choose`, and `info` on a running device end with a
+  `viewer:` line: the same link `phonesimulator open --print` prints. The agent opens it in the browser at once,
+  without a CLI detour. The code in it lets one page in, within a minute.
+- **Boot ahead of time, when you choose to.** `phonesimulator warm [FOLDER]` boots the project's simulator now and
+  waits until it is ready. The next call then answers in milliseconds. Nothing boots a simulator unasked, since each
+  one keeps about 3 GB of memory in use. To boot one at login, a LaunchAgent can run the command. Save this as
+  `~/Library/LaunchAgents/com.example.phonesimulator-warm.plist`, with your own paths, then run
+  `launchctl load` on it:
+
+  ```xml
+  <?xml version="1.0" encoding="UTF-8"?>
+  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+  <plist version="1.0">
+  <dict>
+    <key>Label</key><string>com.example.phonesimulator-warm</string>
+    <key>ProgramArguments</key>
+    <array>
+      <string>/Users/you/.local/bin/phonesimulator</string>
+      <string>warm</string>
+      <string>/Users/you/Code/MyApp</string>
+    </array>
+    <key>RunAtLoad</key><true/>
+  </dict>
+  </plist>
+  ```
+
+A shut-down simulator cannot be ready in under a second: booting it is bounded by `simctl`. Keeping it booted
+(`device.keep_booted`) or booting it ahead of time (`phonesimulator warm`) is what makes the first call instant.
 
 ### The viewer
 
