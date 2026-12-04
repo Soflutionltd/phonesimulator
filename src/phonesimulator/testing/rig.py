@@ -80,9 +80,8 @@ class DeviceRig:
         self.root = root
         #: The Mac's keyboard: a layout whose keys could not be read unless a test says so, so text is pasted.
         self.keyboard = keyboard or FakeKeyboard()
-        #: Simulator templates off unless a test turns them on, so every new device is one ``simctl create``; and no
-        #: device kept up when idle (``device.keep_booted``) unless a test asks, so an idle one is stopped as it was.
-        self.config = StaticConfig(max_booted=8, device_templates=False, keep_booted=0)
+        #: Simulator templates off unless a test turns them on, so every new device is one ``simctl create``.
+        self.config = StaticConfig(max_booted=8, device_templates=False)
         self.state = MemoryStateStore(root)
         #: The `DeviceMemory` a test builds a runtime with -- `Runtime.build` asks for one rather than assuming a file.
         self.memory = JsonDeviceMemory(self.state.devices_file())

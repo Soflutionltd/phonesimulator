@@ -47,7 +47,7 @@ name_prefix = "PhoneSimulator"
 max_booted = 2
 idle_minutes = 15
 agent_idle_minutes = 30
-keep_booted = 1
+keep_booted = 0
 inherit_parent = true
 shutdown_on_idle = true
 delete_created = "empty"
@@ -415,9 +415,9 @@ An agent holds its device from its first tool call for as long as calls keep com
 
 ### `device.keep_booted`
 
-How many of the simulators used last are kept running when they go idle, rather than stopped after `device.idle_minutes`, so the next call or viewer finds one up at once instead of booting it again (about 10 s). Each takes 2.5-3 GB of memory while it runs. `device.max_booted` still caps how many run: a kept device is ended to make room as any idle one is. 0 stops every idle device as before.
+How many of the simulators used last are kept running when they go idle, rather than stopped after `device.idle_minutes`, so the next call or viewer finds one up at once instead of booting it again (about 10 s). Each takes 2.5-3 GB of memory while it runs. `device.max_booted` still caps how many run: a kept device is ended to make room as any idle one is. 0, the default, keeps none: no memory is held for a simulator nobody uses.
 
-- Default: `1`
+- Default: `0`
 - Allowed: a whole number from 0 to 8
 - Takes effect: at once
 - Set for: the whole daemon, or one scope in its `[scopes."<scope id>"]` table

@@ -71,9 +71,8 @@ Requirements:
   `phonesimulator stop --daemon` (add `--force` when other projects still use it), a signal or a restart of the Mac.
   It installs no launch agent, login item or scheduled job. A device nobody uses is shut down after 15 minutes by
   default (`device.idle_minutes`), or 30 minutes after the last tool call while an agent's client is still
-  connected (`device.agent_idle_minutes`). The exception is the simulator used last, which stays booted
-  (`device.keep_booted`, 1 by default) so the next call finds it at once. It keeps about 2.5 to 3 GB of memory
-  in use ([Fast start](#fast-start)). The daemon itself has
+  connected (`device.agent_idle_minutes`). To keep the simulator used last booted instead, set
+  `device.keep_booted` ([Fast start](#fast-start)). The daemon itself has
   no idle exit.
 - **No automatic update, with one exception.** PhoneSimulator does not check for new versions. An MCP entry that
   runs `uvx --from git+https://github.com/Soflutionltd/phonesimulator` is not pinned: it runs whatever the default
@@ -250,10 +249,10 @@ iOS 26.5, from the `sim_device boot` call to its answer, through a direct MCP cl
 
 What keeps the wait short:
 
-- **The simulator used last stays booted.** `device.keep_booted` (1 by default, up to 8) exempts the simulators
-  used last from the idle shutdown. `device.max_booted` still caps how many run. Each booted simulator keeps 2.5 to
-  3 GB of memory in use (measured with `top`, summed over its processes). Set `device.keep_booted` to 0 to shut
-  every idle simulator down, as 3.13.0 did.
+- **Keep the simulator used last booted, when you choose to.** `device.keep_booted` (0 by default, up to 8) exempts
+  that many of the simulators used last from the idle shutdown. `device.max_booted` still caps how many run. Each
+  booted simulator keeps 2.5 to 3 GB of memory in use (measured with `top`, summed over its processes), which is
+  why the default keeps none.
 - **A subfolder uses its project's simulator.** With `device.inherit_parent` on (the default), a folder with no
   simulator yet is given the simulator of the nearest folder above it that has one. The home folder and the folders
   above it are never used: a session started there once would otherwise hand its simulator to every project.
