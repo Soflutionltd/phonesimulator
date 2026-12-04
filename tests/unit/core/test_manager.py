@@ -1297,6 +1297,38 @@ async def test_a_scope_with_no_device_yet_inherits_another_scopes_so_none_is_cre
     assert shared.manager.inherit(worktree, TP1) is None, "the whole group shares one device anyway"
 
 
+async def test_a_subfolder_with_no_device_is_given_the_nearest_folder_above_it_that_has_one(tmp_path: Path) -> None:
+    rig = DeviceRig(tmp_path)
+    sub, parent, top = scope("tp-2"), scope("tp-3"), TP1
+    assert rig.manager.adopt(sub, [parent, top]) is None, "nothing above it has a device"
+    assert rig.manager.default_udid(parent) is None and rig.manager.default_udid(top) is None, "nor is given one"
+    await rig.manager.choose(top, BOOTED_UDID)
+    assert rig.manager.adopt(sub, [parent, top]) == BOOTED_UDID, "the nearest that has one"
+    assert rig.manager.directory.memory.assigned(sub, False) == BOOTED_UDID
+    assert rig.manager.family("tp-2") == "tp-1", "one project from then on"
+    assert rig.manager.adopt(sub, [top]) is None, "a scope that has a device keeps it"
+    rig.manager.directory.memory.choose(parent, False, SHUTDOWN_UDID)
+    assert rig.manager.adopt(scope("tp-4"), [parent, top]) == SHUTDOWN_UDID, "the nearest first"
+    rig.config.set(inherit_parent=False)
+    assert rig.manager.adopt(scope("tp-5"), [top]) is None, "device.inherit_parent off"
+    rig.config.set(inherit_parent=True, device_mode="shared")
+    assert rig.manager.adopt(scope("tp-5"), [top]) is None, "the whole group shares one device anyway"
+
+
+async def test_the_simulators_used_last_are_kept_up_when_idle_as_keep_booted_says(tmp_path: Path) -> None:
+    rig = DeviceRig(tmp_path)
+    rig.config.set(idle_minutes=5, keep_booted=1)
+    older, latest = await rig.up("tp-1"), await rig.up("tp-2")
+    older.last_used, latest.last_used = rig.clock.now - 10, rig.clock.now
+    rig.clock.now += 5 * 60
+    assert await rig.manager.reap() == [older.udid], "the one used last stays up"
+    assert latest.state == READY and ("simctl", "shutdown", latest.udid) not in rig.argv()
+    rig.clock.now += 60 * 60
+    assert await rig.manager.reap() == [] and latest.state == READY, "however long it idles"
+    rig.config.set(keep_booted=0)
+    assert await rig.manager.reap() == [latest.udid], "0 stops every idle device as before"
+
+
 async def test_worktrees_whose_main_checkout_has_no_device_all_land_on_the_first_ones(tmp_path: Path) -> None:
     rig = DeviceRig(tmp_path)
     first, second = scope("tp-2"), scope("tp-3")

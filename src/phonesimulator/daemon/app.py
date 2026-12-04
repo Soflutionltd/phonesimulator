@@ -89,9 +89,18 @@ class LoginCodeRequest(BaseModel):
     settings: bool = False
 
 
+#: The most folders above a project's that are asked about: deeper than any project sits.
+ANCESTORS_MAX = 32
+
+
 class InheritRequest(BaseModel):
     #: The scope whose device the other is given: a git worktree's main checkout.
     source: str = Field(min_length=1, max_length=128)
+
+
+class AdoptRequest(BaseModel):
+    #: The scopes of the folders above the one asking, nearest first: the first with a device gives it its own.
+    ancestors: list[str] = Field(max_length=ANCESTORS_MAX)
 
 
 class GivenLoginRequest(BaseModel):
@@ -480,6 +489,15 @@ def create_app(daemon: Daemon, on_stopped: Callable[[], object] | None = None) -
         asks for its main checkout's -- so its first call does not create a new one. Answers the UDID given, or null."""
         admin(request)
         return ok({"udid": daemon.runtime.manager.inherit(named(scope_id), named(body.source))})
+
+    @app.post(ADMIN + "/scopes/{scope_id}/adopt")
+    async def adopt(scope_id: str, body: AdoptRequest, request: Request) -> dict[str, Any]:
+        """Give a scope with no device yet the device of the nearest folder above it that has one
+        (``device.inherit_parent``) -- ``phonesimulator mcp`` started in a project's subfolder asks -- so its first
+        call does not create and boot a new one. Answers the UDID given, or null."""
+        admin(request)
+        given = daemon.runtime.manager.adopt(named(scope_id), [named(ancestor) for ancestor in body.ancestors])
+        return ok({"udid": given})
 
     @app.post(ADMIN + "/logins")
     async def give_login(body: GivenLoginRequest, request: Request) -> dict[str, Any]:

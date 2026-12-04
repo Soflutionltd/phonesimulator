@@ -530,6 +530,24 @@ async def test_the_admin_gives_a_scope_with_no_device_yet_another_scopes(tmp_pat
     assert given.json()["data"] == {"udid": instance.udid} and again.json()["data"] == {"udid": None}
 
 
+async def test_the_admin_gives_a_subfolder_s_scope_the_device_of_the_nearest_folder_above_that_has_one(
+    tmp_path: Path,
+) -> None:
+    here = site(tmp_path)
+    async with here.http() as http:
+        await here.started(http)
+        instance = here.daemon.runtime.manager.instance(TP1)
+        assert instance is not None
+        path = "/api/v1/admin/scopes/tp-9/adopt"
+        body = {"ancestors": ["tp-8", "tp-1"]}
+        assert detail(await http.post(path, json=body)) == (401, AUTHENTICATION_REQUIRED)
+        given = await http.post(path, headers=here.admin, json=body)
+        again = await http.post(path, headers=here.admin, json=body)
+        many = await http.post(path, headers=here.admin, json={"ancestors": ["tp-1"] * 33})
+    assert given.json()["data"] == {"udid": instance.udid} and again.json()["data"] == {"udid": None}
+    assert many.status_code == 422, "no more folders than any project sits under"
+
+
 async def test_the_admin_hands_a_login_over_for_one_sim_login_and_is_answered_only_its_item(tmp_path: Path) -> None:
     here = site(tmp_path)
     body = {"scope": "tp-1", "app": "com.example.notes", "username": "ann@example.com", "password": "pw"}

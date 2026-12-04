@@ -57,6 +57,8 @@ from phonesimulator.scope import Scope
 from phonesimulator.storage.private import file_lock
 
 HEALTH_WAIT_S = 10.0
+#: The most folders above a project's that `ancestor_scopes` names: the daemon takes no more (`daemon.app`).
+ANCESTORS_MAX = 32
 #: How often a daemon being started is looked for: a refused connection on the loopback costs next to nothing, and a
 #: daemon comes up in about a second, so the wait after it is ready stays short.
 HEALTH_POLL_S = 0.05
@@ -282,6 +284,16 @@ class DaemonClient:
         old to know how."""
         try:
             data = self.post(f"/api/v1/admin/scopes/{quote(scope_id, safe='')}/inherit", {"source": source_id})
+        except DaemonUnavailable:
+            return None
+        udid = data.get("udid") if isinstance(data, Mapping) else None
+        return udid if isinstance(udid, str) else None
+
+    def adopt(self, scope_id: str, ancestors: Sequence[str]) -> str | None:
+        """Give a scope with no device yet the device of the nearest of `ancestors` that has one; None when it was
+        given none, or this daemon is too old to know how."""
+        try:
+            data = self.post(f"/api/v1/admin/scopes/{quote(scope_id, safe='')}/adopt", {"ancestors": list(ancestors)})
         except DaemonUnavailable:
             return None
         udid = data.get("udid") if isinstance(data, Mapping) else None
@@ -536,12 +548,26 @@ def relay_argv(*, labelled: bool = False, roots_meta: str | None = None) -> list
     ]
 
 
-def adopt_main_device(client: DaemonClient, scope: Scope, folder: Path) -> str | None:
-    """When `folder` is in a git worktree, give its scope -- if it has no device yet -- the device of the same folder in
-    the main checkout, so a session started in a worktree works on the project's simulator instead of a new blank one
-    being created for it. Answers the UDID it was given, or None."""
+def adopt_main_device(client: DaemonClient, scope: Scope, folder: Path, *, home: Path | None = None) -> str | None:
+    """Give `folder`'s scope -- if it has no device yet -- a device it should share rather than a new blank one being
+    created and booted for it: in a git worktree, the device of the same folder in the main checkout; elsewhere, the
+    device of the nearest folder above it that has one (`ancestor_scopes`, ``device.inherit_parent``). Answers the
+    UDID it was given, or None."""
     twin = twin_in_main(folder)
-    return client.inherit(scope.id, Scope.for_folder(twin).id) if twin is not None else None
+    if twin is not None:
+        return client.inherit(scope.id, Scope.for_folder(twin).id)
+    ancestors = ancestor_scopes(folder, Path.home() if home is None else home)
+    return client.adopt(scope.id, [ancestor.id for ancestor in ancestors]) if ancestors else None
+
+
+def ancestor_scopes(folder: Path, home: Path) -> list[Scope]:
+    """The scopes of the folders above `folder`, nearest first, that a device may be taken from: never the home folder
+    or a folder above it -- a session once started there would hand its device to every project -- and at most
+    `ANCESTORS_MAX`."""
+    real, home = folder.resolve(), home.resolve()
+    barred = {home, *home.parents}
+    found = [Scope.for_folder(parent) for parent in real.parents if parent not in barred and parent != parent.parent]
+    return found[:ANCESTORS_MAX]
 
 
 class ProjectTokens:

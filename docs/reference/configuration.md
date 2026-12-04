@@ -47,6 +47,8 @@ name_prefix = "PhoneSimulator"
 max_booted = 2
 idle_minutes = 15
 agent_idle_minutes = 30
+keep_booted = 1
+inherit_parent = true
 shutdown_on_idle = true
 delete_created = "empty"
 templates = true
@@ -410,6 +412,28 @@ An agent holds its device from its first tool call for as long as calls keep com
 - Set for: the whole daemon, or one scope in its `[scopes."<scope id>"]` table
 - Environment: `PHONESIMULATOR_DEVICE_AGENT_IDLE_MINUTES`
 - Key in a host's flat settings: `agent_idle_minutes`
+
+### `device.keep_booted`
+
+How many of the simulators used last are kept running when they go idle, rather than stopped after `device.idle_minutes`, so the next call or viewer finds one up at once instead of booting it again (about 10 s). Each takes 2.5-3 GB of memory while it runs. `device.max_booted` still caps how many run: a kept device is ended to make room as any idle one is. 0 stops every idle device as before.
+
+- Default: `1`
+- Allowed: a whole number from 0 to 8
+- Takes effect: at once
+- Set for: the whole daemon, or one scope in its `[scopes."<scope id>"]` table
+- Environment: `PHONESIMULATOR_DEVICE_KEEP_BOOTED`
+- Key in a host's flat settings: `keep_booted`
+
+### `device.inherit_parent`
+
+Whether a project folder with no device yet is given the device of the nearest folder above it that has one -- a subfolder of a project, an app inside a client's folder -- rather than a new simulator being created and booted for it. Folders from the home folder up are never looked at.
+
+- Default: `true`
+- Allowed: `true` or `false`
+- Takes effect: on the device next brought up
+- Set for: the whole daemon, or one scope in its `[scopes."<scope id>"]` table
+- Environment: `PHONESIMULATOR_DEVICE_INHERIT_PARENT`
+- Key in a host's flat settings: `inherit_parent`
 
 ### `device.shutdown_on_idle`
 

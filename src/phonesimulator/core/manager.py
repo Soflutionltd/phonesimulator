@@ -297,6 +297,24 @@ class DeviceManager:
         self.directory.memory.choose(scope, False, udid)
         return udid
 
+    def adopt(self, scope: Scope, ancestors: Sequence[Scope]) -> str | None:
+        """Give a scope that has no device yet the device of the nearest of `ancestors` -- the folders above its own,
+        nearest first -- that has one, rather than a new simulator being created and booted for it at its first call
+        (``device.inherit_parent``). The two are one project from then on, whose agents share its devices. Answers
+        the UDID it was given, or None: it had one, none of them has one, or the setting or ``device.mode = "shared"``
+        says not to. Unlike `inherit`, an ancestor with no device is left as it is."""
+        config = self._config.get(scope)
+        if not config.inherit_parent or config.device_mode == "shared" or self.default_udid(scope) is not None:
+            return None
+        for ancestor in ancestors:
+            udid = self.default_udid(ancestor)
+            if udid is not None:
+                self.directory.memory.choose(scope, False, udid)
+                self._families[scope.id] = self.family(ancestor.id)
+                logger.info("%s uses the device of %s, the folder above it", scope.label, ancestor.label)
+                return udid
+        return None
+
     def _anchor(self, scope: Scope, udid: str) -> None:
         """Remember a worktree's first device for its main checkout, when that had none (`inherit`): the repository's
         other worktrees are given it in turn."""
@@ -1367,6 +1385,7 @@ class DeviceManager:
         async with self._lock:
             now = self._clock()
             gone = await self._gone()
+            kept = self._recency()
             for instance in list(self._instances.values()):
                 verdict, off = await self._govern(instance)
                 settings = verdict.config
@@ -1391,6 +1410,9 @@ class DeviceManager:
                 if instance.viewers or instance.busy or self.in_use(instance):
                     instance.last_used = now
                     continue
+                if kept.get(instance.udid, len(kept)) < verdict.config.keep_booted:
+                    # One of the simulators used last, kept up so the next call finds it at once.
+                    continue
                 if now - instance.last_used >= verdict.config.idle_minutes * 60:
                     shutdown = verdict.config.shutdown_on_idle and instance.may_shut_down
                     await self._end(instance, shutdown=shutdown)
@@ -1409,6 +1431,17 @@ class DeviceManager:
             if not instance.session_lock.locked():
                 await self._view_only(instance)
         return ended
+
+    def _recency(self) -> dict[str, int]:
+        """The simulators PhoneSimulator runs here that are up, by UDID, ranked by when each was last used -- 0 the
+        latest: ``device.keep_booted`` keeps that many of the first from being stopped as idle."""
+        running = [
+            instance
+            for instance in self._instances.values()
+            if instance.kind == "simulator" and instance.live and self.runs_here(instance)
+        ]
+        running.sort(key=lambda instance: instance.last_used, reverse=True)
+        return {instance.udid: rank for rank, instance in enumerate(running)}
 
     async def _delete_idle(self, instance: DeviceInstance, config: SimConfig) -> bool:
         """Delete a simulator PhoneSimulator made, just ended as idle and shut down, as ``device.delete_created``

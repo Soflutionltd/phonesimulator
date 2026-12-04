@@ -585,6 +585,16 @@ SETTINGS: tuple[Setting, ...] = (
             "An agent holds its device from its first tool call for as long as calls keep coming; one that has made "
             "none for this many minutes lets it go, and the device is then stopped as idle like any other. Its next "
             "call holds it again."),
+    Setting("keep_booted", "device.keep_booted", 1, Whole(0, 8),
+            "How many of the simulators used last are kept running when they go idle, rather than stopped after "
+            "`device.idle_minutes`, so the next call or viewer finds one up at once instead of booting it again "
+            "(about 10 s). Each takes 2.5-3 GB of memory while it runs. `device.max_booted` still caps how many run: "
+            "a kept device is ended to make room as any idle one is. 0 stops every idle device as before."),
+    Setting("inherit_parent", "device.inherit_parent", True, Flag(),
+            "Whether a project folder with no device yet is given the device of the nearest folder above it that has "
+            "one -- a subfolder of a project, an app inside a client's folder -- rather than a new simulator being "
+            "created and booted for it. Folders from the home folder up are never looked at.",
+            effect="next_device"),
     Setting("shutdown_on_idle", "device.shutdown_on_idle", True, Flag(),
             "Whether stopping an idle device also shuts it down, when PhoneSimulator booted or created it."),
     Setting("delete_created", "device.delete_created", "empty", Choice(("empty", "idle", "never")),

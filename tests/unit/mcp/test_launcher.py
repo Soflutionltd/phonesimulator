@@ -501,6 +501,35 @@ def test_a_daemon_that_refuses_or_does_not_know_inherit_gives_no_device_and_noth
     assert client.inherit("tp-2", "tp-1") is None
 
 
+def test_a_daemon_that_refuses_or_does_not_know_adopt_gives_no_device_and_nothing_fails() -> None:
+    daemon = Daemon(admin=lambda: ADMIN)
+    client = DaemonClient(URL, ADMIN, opener=daemon)
+    path = "/api/v1/admin/scopes/tp-2/adopt"
+    daemon.answers[("POST", path)] = {"udid": "00000000-0000-0000-0000-000000000001"}
+    assert client.adopt("tp-2", ["tp-1"]) == "00000000-0000-0000-0000-000000000001"
+    daemon.answers[("POST", path)] = {"udid": None}
+    assert client.adopt("tp-2", ["tp-1"]) is None
+    daemon.refuse.add(path)
+    assert client.adopt("tp-2", ["tp-1"]) is None
+
+
+def test_the_folders_above_a_project_are_named_nearest_first_never_from_the_home_folder_up(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    app = home / "Code" / "Clients" / "Acme" / "app"
+    app.mkdir(parents=True)
+    above = launcher.ancestor_scopes(app, home)
+    assert above == [Scope.for_folder(home / "Code" / "Clients" / "Acme"), Scope.for_folder(home / "Code" / "Clients"),
+                     Scope.for_folder(home / "Code")]  # fmt: skip
+    assert launcher.ancestor_scopes(home / "Code", home) == [], "the home folder and above are never looked at"
+    elsewhere = tmp_path / "srv" / "a" / "b" / "c"
+    elsewhere.mkdir(parents=True)
+    named = launcher.ancestor_scopes(elsewhere, home)
+    assert named[0] == Scope.for_folder(elsewhere.parent) and Scope.for_folder(Path("/")) not in named
+    deep = tmp_path / "srv" / Path(*[f"d{n}" for n in range(40)])
+    deep.mkdir(parents=True)
+    assert len(launcher.ancestor_scopes(deep, home)) == launcher.ANCESTORS_MAX
+
+
 def test_a_tool_is_called_as_the_agent_its_token_is_for_and_its_result_answered_whole() -> None:
     daemon = Daemon(admin=lambda: ADMIN)
     client = DaemonClient(URL, ADMIN, opener=daemon)

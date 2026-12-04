@@ -284,6 +284,10 @@ def test_mcp_started_in_a_git_worktree_gives_its_scope_the_main_checkouts_device
     plain = Terminal(tmp_path / "plain")
     assert plain("mcp") == 0
     assert not [path for method, path, _ in plain.daemon.requests if path.endswith("/inherit")], "not in a worktree"
+    adopt = f"/api/v1/admin/scopes/{Scope.for_folder(plain.cwd).id}/adopt"
+    (asked,) = plain.daemon.made("POST", adopt)
+    assert asked["ancestors"][0] == Scope.for_folder(plain.cwd.parent).id, "elsewhere, the folders above it"
+    assert not named.daemon.made("POST", f"/api/v1/admin/scopes/{Scope.for_folder(named.cwd).id}/adopt")
 
 
 def test_mcp_scope_from_roots_acts_for_the_project_each_call_names(tmp_path: Path) -> None:

@@ -39,6 +39,8 @@ class SimConfig:
     max_booted: int
     idle_minutes: int
     agent_idle_minutes: int
+    keep_booted: int
+    inherit_parent: bool
     shutdown_on_idle: bool
     delete_created: Literal["empty", "idle", "never"]
     device_templates: bool
