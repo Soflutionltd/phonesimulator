@@ -1385,7 +1385,7 @@ class DeviceManager:
         async with self._lock:
             now = self._clock()
             gone = await self._gone()
-            kept = self._recency()
+            idle: list[tuple[DeviceInstance, Verdict]] = []
             for instance in list(self._instances.values()):
                 verdict, off = await self._govern(instance)
                 settings = verdict.config
@@ -1410,6 +1410,11 @@ class DeviceManager:
                 if instance.viewers or instance.busy or self.in_use(instance):
                     instance.last_used = now
                     continue
+                idle.append((instance, verdict))
+            # Ranked once what was switched off or shut down elsewhere is ended: one of those is not kept up, and
+            # does not take the place of one that runs.
+            kept = self._recency()
+            for instance, verdict in idle:
                 if kept.get(instance.udid, len(kept)) < verdict.config.keep_booted:
                     # One of the simulators used last, kept up so the next call finds it at once.
                     continue

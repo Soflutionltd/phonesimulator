@@ -1329,6 +1329,17 @@ async def test_the_simulators_used_last_are_kept_up_when_idle_as_keep_booted_say
     assert await rig.manager.reap() == [latest.udid], "0 stops every idle device as before"
 
 
+async def test_a_simulator_shut_down_elsewhere_does_not_take_the_place_of_one_kept_up(tmp_path: Path) -> None:
+    rig = DeviceRig(tmp_path)
+    rig.config.set(idle_minutes=5, keep_booted=1)
+    kept, gone = await rig.up("tp-1"), await rig.up("tp-2")
+    kept.last_used, gone.last_used = rig.clock.now - 10, rig.clock.now
+    rig.clock.now += 5 * 60
+    rig.set_state(gone.udid, "Shutdown")
+    assert await rig.manager.reap() == [gone.udid], "the one shut down elsewhere is ended"
+    assert kept.state == READY, "and the one still up is the one used last now, so it is kept"
+
+
 async def test_worktrees_whose_main_checkout_has_no_device_all_land_on_the_first_ones(tmp_path: Path) -> None:
     rig = DeviceRig(tmp_path)
     first, second = scope("tp-2"), scope("tp-3")
