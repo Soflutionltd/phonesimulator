@@ -124,6 +124,9 @@ class ToolContext:
     secrets: SecretMask | None = None
     #: The Flutter apps `sim_flutter run` keeps running, by device; None where none are kept.
     flutter: FlutterSessions | None = None
+    #: A link that opens the scope's viewer -- on a device of its, given one -- for `sim_device` to answer with; None
+    #: where a host shows devices itself.
+    viewer_link: Callable[[Scope, str | None], str] | None = None
 
     @property
     def scope(self) -> Scope:

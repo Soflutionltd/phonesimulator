@@ -223,6 +223,22 @@ async def test_a_login_code_opens_its_scopes_viewer_once(tmp_path: Path) -> None
         )
 
 
+async def test_the_link_an_agent_is_handed_opens_its_scope_s_viewer_once_as_open_print_would(tmp_path: Path) -> None:
+    here = site(tmp_path)
+    link = here.daemon.runtime.viewer_link
+    assert link is not None, "the daemon that serves the viewer hands agents a link to it"
+    own = link(Scope.named("tp-1"), None)
+    prefix = f"http://127.0.0.1:{here.daemon.port}/viewer/tp-1#code="
+    assert own.startswith(prefix)
+    other = link(Scope.named("tp-1"), BOOTED_UDID)
+    assert other.startswith(f"http://127.0.0.1:{here.daemon.port}/viewer/tp-1?device={BOOTED_UDID}#code=")
+    async with here.http() as http:
+        code = own.removeprefix(prefix)
+        exchanged = (await http.post("/api/v1/auth/exchange", json={"code": code}, headers={"origin": OWN})).json()
+        assert (exchanged["data"]["scope"], exchanged["data"]["kind"]) == ("tp-1", "viewer"), "a viewer, not settings"
+        assert detail(await http.post("/api/v1/auth/exchange", json={"code": code})) == (401, BAD_CODE)
+
+
 async def test_a_page_s_session_outlives_a_restart_of_the_daemon_until_the_admin_signs_every_page_out(
     tmp_path: Path,
 ) -> None:

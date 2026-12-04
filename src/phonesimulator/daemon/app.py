@@ -36,6 +36,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
@@ -48,6 +49,7 @@ from phonesimulator.daemon import health
 from phonesimulator.daemon.auth import TokenAuthenticator
 from phonesimulator.daemon.confirmations import PendingChanges
 from phonesimulator.daemon.lease import LEASE_S, Leases
+from phonesimulator.daemon.lifecycle import LOOPBACK
 from phonesimulator.daemon.passes import CODE_TTL_S, VIEWER_SESSIONS_FILE, OneShotCodes, ViewerSessions, ttl_of
 from phonesimulator.daemon.pauses import PAUSE_MAX_S, Pauses
 from phonesimulator.daemon.policy import ConfigPolicy
@@ -196,6 +198,8 @@ def build_daemon(
         platform=platform,
         **extra,
     )
+    codes = OneShotCodes(clock=clock)
+    runtime.viewer_link = lambda scope, udid: viewer_link(port, codes, scope, udid)
     return Daemon(
         runtime=runtime,
         config=config,
@@ -203,7 +207,7 @@ def build_daemon(
         port=port,
         leases=leases,
         pauses=pauses,
-        codes=OneShotCodes(clock=clock),
+        codes=codes,
         # Beside the admin token: a restart of the same install lets its open pages in again.
         viewers=ViewerSessions(clock=clock, path=tokens.path.with_name(VIEWER_SESSIONS_FILE)),
         names=ScopeNames(tokens.path.with_name(SCOPE_NAMES_FILE)),
@@ -211,6 +215,14 @@ def build_daemon(
         settings=settings,
         confirmations=PendingChanges(clock=clock),
     )
+
+
+def viewer_link(port: int, codes: OneShotCodes, scope: Scope, udid: str | None) -> str:
+    """What ``phonesimulator open --print`` prints, made in the daemon: the scope's viewer -- on `udid`, given one --
+    let in with a one-shot code in its fragment, which the browser never sends and which is spent within
+    `CODE_TTL_S`."""
+    place = "?" + urlencode({"device": udid}) if udid else ""
+    return f"http://{LOOPBACK}:{port}/viewer/{scope.id}{place}#code={codes.mint(scope.id, 'viewer')}"
 
 
 def create_app(daemon: Daemon, on_stopped: Callable[[], object] | None = None) -> FastAPI:

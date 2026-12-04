@@ -81,6 +81,9 @@ HEALTH_READ_S = 25.0
 NOT_RESTARTED = "the device itself was not restarted"
 #: What `sim_device info` says before a real device's session is open: `boot` opens one, and powers nothing on.
 NO_SESSION = "No session is open on the real device here; sim_device boot opens one (it does not power the device on)."
+#: How `sim_device` hands over the link that shows the person the device, and what the link allows.
+VIEWER_LABEL = "viewer: "
+VIEWER_NOTE = "(open it in the person's browser now: its code lets one page in, within a minute)"
 #: What `sim_device info` ends with: the version of PhoneSimulator answering, which names its tools and what they take.
 VERSION_LINE = f"phonesimulator {__version__}"
 
@@ -213,7 +216,7 @@ async def _choose(args: dict[str, Any], ctx: ToolContext) -> Result:
         raise ToolRefused(str(exc)) from exc
     instance = await ready_device(ctx)
     await ctx.actions.announced(instance, ctx.caller, "device", f"switched to {instance.name}", _nothing())
-    return text("now using " + device_line(instance))
+    return text("now using " + device_line(instance) + _viewer(ctx, instance))
 
 
 async def _choose_own(udid: str, default: bool, ctx: ToolContext, selections: Selections) -> Result:
@@ -240,7 +243,7 @@ async def _choose_own(udid: str, default: bool, ctx: ToolContext, selections: Se
         await ctx.manager.stop(ctx.scope, udid=mine.udid)
     instance = await ready_device(ctx)
     await ctx.actions.announced(instance, ctx.caller, "device", f"switched to {instance.name}", _nothing())
-    said = "now using " + device_line(instance)
+    said = "now using " + device_line(instance) + _viewer(ctx, instance)
     if not alone:
         whose = (
             f"and the {ctx.copy.scope_noun}'s own device too" if default else "for you alone; other agents keep theirs"
@@ -433,6 +436,16 @@ async def _rotate(args: dict[str, Any], ctx: ToolContext) -> Result:
 _ROTATION_NAMES = {"portrait_upside_down": "upside_down"}
 
 
+def _viewer(ctx: ToolContext, instance: DeviceInstance | None) -> str:
+    """The line that hands the agent a link to show the person its device at once -- the scope's viewer, on this device
+    when it is not the scope's own -- or nothing where a host shows devices itself."""
+    if ctx.viewer_link is None:
+        return ""
+    udid = instance.udid if instance is not None else ctx.udid
+    own = udid is None or udid == ctx.manager.default_udid(ctx.scope)
+    return f"\n{VIEWER_LABEL}{ctx.viewer_link(ctx.scope, None if own else udid)}\n{VIEWER_NOTE}"
+
+
 async def _boot(args: dict[str, Any], ctx: ToolContext) -> DeviceInstance:
     """Start the agent's device -- or, given a ``udid``, that device, brought up beside it as `ready_device` does: the
     agent's own stays its own, and ``choose`` is what switches to it."""
@@ -507,9 +520,13 @@ async def run(args: dict[str, Any], ctx: ToolContext) -> Result:
     if action == "stop":
         return await _stop(args, ctx)
     if action == "info":
-        return text(f"{await _info(ctx)}\n{VERSION_LINE}")
+        # A link only to a device that runs: info starts nothing, and a viewer opened would.
+        running = ctx.instance()
+        shown = _viewer(ctx, running) if running is not None else ""
+        return text(f"{await _info(ctx)}{shown}\n{VERSION_LINE}")
     if action == "boot":
-        return text(device_line(await _boot(args, ctx)))
+        booted = await _boot(args, ctx)
+        return text(device_line(booted) + _viewer(ctx, booted))
     if action == "restart":
         return await _restart(ctx)
     if action == "rotate":

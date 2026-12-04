@@ -136,6 +136,9 @@ class Runtime:
     flutter: FlutterSessions = field(default_factory=FlutterSessions)
     #: The logins ``phonesimulator login`` handed over, each waiting for one `sim_login`.
     given: GivenLogins = field(default_factory=GivenLogins)
+    #: A link that opens a scope's viewer -- on a device of its, given one -- which `sim_device` answers with so an
+    #: agent can show it at once; set by the daemon that serves the viewer, None where a host shows devices itself.
+    viewer_link: Callable[[Scope, str | None], str] | None = None
 
     @classmethod
     def build(
@@ -416,6 +419,7 @@ class Runtime:
             drivers=self.drivers,
             flutter=self.flutter,
             given=self.given,
+            viewer_link=self.viewer_link,
         )
 
     def _build_folder(self, caller: Caller) -> Path | None:

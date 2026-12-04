@@ -38,7 +38,14 @@ from phonesimulator.testing.results import structured
 from phonesimulator.testing.rig import VIEW_ONLY, DeviceRig, closer_log, scope
 from phonesimulator.testing.vision import FakeTextRecognizer
 from phonesimulator.tools.context import READY_WAIT_S, STARTING_MARGIN_S, STARTING_WAIT_MAX_S, ToolContext, ready_device
-from phonesimulator.tools.device import HEALTH_READ_S, NO_SESSION, NOT_RESTARTED, VERSION_LINE
+from phonesimulator.tools.device import (
+    HEALTH_READ_S,
+    NO_SESSION,
+    NOT_RESTARTED,
+    VERSION_LINE,
+    VIEWER_LABEL,
+    VIEWER_NOTE,
+)
 from phonesimulator.tools.registry import ToolRegistry
 from phonesimulator.tools.results import SHUT_DOWN, Result, text
 from phonesimulator.tools.snapshot import MAX_ELEMENTS
@@ -785,6 +792,30 @@ async def test_boot_with_a_udid_starts_that_device_and_not_the_agent_s_own(tmp_p
     rig.config.set(real_devices_agents_choose=False)
     refused = await use(rig, "sim_device", {"action": "boot", "udid": PHONE_UDID})
     assert refused == text(rig.copy.agents_may_not_choose(), error=True)
+
+
+async def test_boot_info_and_choose_hand_the_agent_a_link_to_the_viewer_where_the_daemon_serves_one(
+    tmp_path: Path,
+) -> None:
+    rig = DeviceRig(tmp_path, phones=FakePhoneBackend(), phone=FakeConnector("phone", kinds=frozenset({"physical"})))
+    asked: list[tuple[str, str | None]] = []
+
+    def link(scope: Any, udid: str | None) -> str:
+        asked.append((scope.id, udid))
+        return f"http://127.0.0.1:1/viewer/{scope.id}#code=c{len(asked)}"
+
+    shown = f"{VIEWER_LABEL}http://127.0.0.1:1/viewer/tp-1#code=c"
+    before = said(await use(rig, "sim_device", {"action": "info"}, viewer_link=link))
+    assert VIEWER_LABEL not in before and not asked, "info starts nothing, so it hands no link to a device not up"
+    booted = said(await use(rig, "sim_device", {"action": "boot"}, viewer_link=link))
+    assert booted.endswith(f"{shown}1\n{VIEWER_NOTE}")
+    info = said(await use(rig, "sim_device", {"action": "info"}, viewer_link=link))
+    assert info.endswith(f"{shown}2\n{VIEWER_NOTE}\n{VERSION_LINE}")
+    beside = said(await use(rig, "sim_device", {"action": "boot", "udid": PHONE_UDID}, viewer_link=link))
+    assert VIEWER_LABEL in beside and asked[-1] == ("tp-1", PHONE_UDID), "a device beside the scope's own is named"
+    chose = said(await use(rig, "sim_device", {"action": "choose", "udid": PHONE_UDID}, viewer_link=link))
+    assert chose.startswith("now using Test iPhone") and asked[-1] == ("tp-1", None), "now the scope's own"
+    assert VIEWER_LABEL not in said(await use(rig, "sim_device", {"action": "info"})), "no link where a host shows it"
 
 
 async def test_an_agent_is_refused_a_real_device_the_settings_keep_for_a_person_and_one_that_is_not_there(
