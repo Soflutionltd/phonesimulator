@@ -94,7 +94,7 @@ helper-build: ## Build and sign the native helper for both Mac architectures (ad
 			--scratch-path $(HELPER)/.build/release-$$arch"; \
 		$$build; built="$$built $$($$build --show-bin-path)/phonesimulator-helper"; \
 	done; lipo -create -output $(HELPER_RELEASE) $$built
-	lipo $(HELPER_RELEASE) -verify_arch arm64 x86_64
+	for arch in $(HELPER_ARCHS); do lipo $(HELPER_RELEASE) -verify_arch $$arch; done
 	# Linker signatures alone do not give live runs the release helper's code identity. Signed ad hoc, its designated
 	# requirement names the identifier rather than the hash, so a Screen Recording or Accessibility grant to the
 	# installed helper survives the next version (connectors/native/helper.py, install_helper).
