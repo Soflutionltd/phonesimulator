@@ -41,6 +41,7 @@ from phonesimulator.connectors.native.helper import (
     built_helper,
     helper_version,
     install_helper,
+    installed_helper,
     locate_helper,
 )
 from phonesimulator.connectors.registry import ConnectorContext
@@ -72,7 +73,7 @@ def default_candidates() -> Sequence[Path]:
     not be writable."""
     shipped = (PACKAGED, built_helper(app_support.helpers_dir(os.environ)))
     signing = LocalSigning(app_support.signing_dir(os.environ))
-    installed = install_helper(shipped, app_support.installed_helper_dir(os.environ) / PROGRAM, signing)
+    installed = install_helper(shipped, installed_helper(app_support.installed_helper_dir(os.environ)), signing)
     return (installed, *shipped) if installed is not None else shipped
 
 

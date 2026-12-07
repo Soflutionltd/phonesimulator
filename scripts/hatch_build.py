@@ -2,9 +2,10 @@
 """The wheel's build hook: the native helper's Swift package, and the helper itself when a release built one.
 
 Every wheel carries the helper's sources at ``phonesimulator/_helper_src``, so ``phonesimulator helper build`` works
-from any install. A release sets `BINARY_ENV` to the universal helper it built and signed; the wheel then also carries
-it at ``phonesimulator/_bin/phonesimulator-helper`` and, holding a Mac binary, is tagged for macOS rather than any
-platform. A wheel built without it is the pure one, which falls back to building the helper on first use.
+from any install. A release sets `APP_ENV` to the helper's app it built and signed -- ``PhoneSimulator Helper.app``,
+the universal helper inside -- and the wheel then also carries it at ``phonesimulator/_bin/PhoneSimulator Helper.app``
+and, holding a Mac binary, is tagged for macOS rather than any platform. A wheel built without it is the pure one, which
+falls back to building the helper on first use.
 
 Hatchling loads this file by path (``[tool.hatch.build.targets.wheel.hooks.custom]``); only `HelperBuildHook` needs it.
 """
@@ -16,18 +17,20 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
 
-BINARY_ENV = "PHONESIMULATOR_HELPER_BINARY"
+APP_ENV = "PHONESIMULATOR_HELPER_APP"
 PROGRAM = "phonesimulator-helper"
+APP = "PhoneSimulator Helper.app"
 HELPER = "helper"
 SOURCES = ("Package.swift", "Sources", "Support", "Tests")
 SOURCES_TARGET = "phonesimulator/_helper_src"
-BINARY_TARGET = f"phonesimulator/_bin/{PROGRAM}"
+APP_TARGET = f"phonesimulator/_bin/{APP}"
+BINARY_TARGET = f"{APP_TARGET}/Contents/MacOS/{PROGRAM}"
 #: The helper is built for macOS 14 or later, for both Mac architectures (`make helper-build`).
 MAC_TAG = "py3-none-macosx_14_0_universal2"
 
 
-class HelperBinaryMissing(Exception):
-    """`BINARY_ENV` names a helper that is not an executable file."""
+class HelperAppMissing(Exception):
+    """`APP_ENV` names something other than the helper's app, its executable inside."""
 
 
 # A NamedTuple, not a dataclass: hatchling loads this file without registering it as a module, which dataclasses need.
@@ -42,13 +45,14 @@ def wheel_helper(root: Path, env: Mapping[str, str]) -> WheelHelper:
     """What a wheel built from `root` carries of the helper, given the build's environment."""
     helper = root / HELPER
     include = {str(helper / name): f"{SOURCES_TARGET}/{name}" for name in SOURCES if (helper / name).exists()}
-    configured = env.get(BINARY_ENV, "").strip()
+    configured = env.get(APP_ENV, "").strip()
     if not configured:
         return WheelHelper(include)
-    binary = Path(configured)
-    if not binary.is_file() or not os.access(binary, os.X_OK):
-        raise HelperBinaryMissing(f"{BINARY_ENV} names {binary}, which is not an executable helper")
-    include[str(binary)] = BINARY_TARGET
+    app = Path(configured)
+    binary = app / "Contents" / "MacOS" / PROGRAM
+    if app.name != APP or not binary.is_file() or not os.access(binary, os.X_OK):
+        raise HelperAppMissing(f"{APP_ENV} names {app}, which is not {APP} with an executable helper inside")
+    include[str(app)] = APP_TARGET
     return WheelHelper(include, MAC_TAG)
 
 

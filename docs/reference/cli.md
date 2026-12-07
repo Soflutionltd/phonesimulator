@@ -52,6 +52,7 @@ Every command answers `--help`. A refusal a person can act on -- a setting, a sc
 | `phonesimulator helper build` | Build the native helper with Xcode for this version of PhoneSimulator |
 | `phonesimulator helper sign` | Sign the helper with a lasting identity, so Screen Recording and Accessibility granted to it are kept across upgrades: one you name, else this Mac's own certificate, made once (macOS asks for your password) |
 | `phonesimulator helper allow` | Show where System Settings allows the helper (Accessibility, Screen Recording) and show the helper in the Finder, to drag it in; needed only to drive macOS apps |
+| `phonesimulator helper request` | Have the helper ask macOS for the Screen Recording and Accessibility it lacks -- macOS's own prompts -- and open System Settings for those macOS will not prompt for again; needed only to drive macOS apps |
 | `phonesimulator app` | See what an app shares through PhoneSimulator's debug SDK |
 | `phonesimulator app hierarchy` | Print the view hierarchy the app in front shares |
 | `phonesimulator wda` | Set up WebDriverAgent to touch, type on and read a real device |
@@ -462,6 +463,14 @@ Sign the helper with a lasting identity, so Screen Recording and Accessibility g
 Show where System Settings allows the helper (Accessibility, Screen Recording) and show the helper in the Finder, to drag it in; needed only to drive macOS apps.
 
 It takes no arguments.
+
+## `phonesimulator helper request`
+
+Have the helper ask macOS for the Screen Recording and Accessibility it lacks -- macOS's own prompts -- and open System Settings for those macOS will not prompt for again; needed only to drive macOS apps.
+
+| Argument | Meaning |
+|---|---|
+| `--json` | print what was done as JSON |
 
 ## `phonesimulator app`
 

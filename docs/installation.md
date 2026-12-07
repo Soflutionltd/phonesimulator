@@ -45,8 +45,8 @@ The viewer's page is built into the package, so none of these needs Node.
 
 ## The native helper
 
-PhoneSimulator touches, reads and streams a simulator's screen with its own helper, `phonesimulator-helper`
-([Connectors](connectors.md#native)). The wheel on PyPI carries it, built for both Mac architectures, so `uv tool
+PhoneSimulator touches, reads and streams a simulator's screen with its own helper, the app PhoneSimulator Helper
+(`PhoneSimulator Helper.app`, whose program is `phonesimulator-helper`; [Connectors](connectors.md#native)). The wheel on PyPI carries it, built for both Mac architectures, so `uv tool
 install phonesimulator` and `uvx --from phonesimulator==<version>` need nothing more. The helper in the wheel is signed ad
 hoc: it has no Developer ID signature and is not notarized. An install without it (one from
 `git+https://github.com/...`, or a git checkout) builds it once with the Xcode it uses:
@@ -57,6 +57,10 @@ phonesimulator helper status    # which helper PhoneSimulator runs, and whether 
 ```
 
 Until then `phonesimulator doctor` says so, and `auto` uses idb_companion if it is there, or simctl, view-only.
+
+PhoneSimulator runs the helper from one place, `~/Library/Application Support/PhoneSimulator/helper/PhoneSimulator
+Helper.app`, which every version replaces in a single rename; that is the app to allow in System Settings when macOS
+apps are driven ([macOS apps](macos.md#setup)). `phonesimulator helper request` asks macOS for those permissions.
 
 ## idb_companion, optionally
 

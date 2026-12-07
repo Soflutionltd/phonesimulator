@@ -60,7 +60,7 @@ path = "src/phonesimulator/_version.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/phonesimulator"]
 
-# The native helper's Swift package, and the helper a release built (PHONESIMULATOR_HELPER_BINARY): see the hook.
+# The native helper's Swift package, and the helper's app a release built (PHONESIMULATOR_HELPER_APP): see the hook.
 [tool.hatch.build.targets.wheel.hooks.custom]
 path = "scripts/hatch_build.py"
 

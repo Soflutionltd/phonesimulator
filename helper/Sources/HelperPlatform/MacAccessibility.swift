@@ -12,9 +12,8 @@ final class MacAccessibility {
     private var textTarget: AXUIElement?
 
     init(pid: Int32) throws {
-        guard pid > 1, pid != getpid(), AXIsProcessTrusted() else {
-            throw HelperFailure("allow this helper in Privacy & Security > Accessibility", status: 403)
-        }
+        guard pid > 1, pid != getpid() else { throw HelperFailure("not an app process: \(pid)", status: 400) }
+        guard AXIsProcessTrusted() else { throw MacPermissionMissing.failure([.accessibility]) }
         self.pid = pid
         app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 1)

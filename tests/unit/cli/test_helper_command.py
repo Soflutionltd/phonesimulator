@@ -13,7 +13,7 @@ import pytest
 from phonesimulator._version import __version__
 from phonesimulator.cli.context import CliContext
 from phonesimulator.cli.main import main
-from phonesimulator.connectors.native.helper import PROGRAM, built_helper
+from phonesimulator.connectors.native.helper import PROGRAM, app_executable, built_helper, installed_helper
 from phonesimulator.platform.xcrun import XcrunResult
 from phonesimulator.testing.fakes import FakeXcrun
 
@@ -29,6 +29,8 @@ class Here:
         self.versions: dict[str, tuple[int, str]] = {}
         #: What each helper says of its permissions, by path; one with none cannot say.
         self.permissions: dict[str, tuple[int, str]] = {}
+        #: What each helper says it asked macOS for, by path; one with none cannot say.
+        self.requests: dict[str, tuple[int, str]] = {}
         #: What was opened with `open`, and what it answers.
         self.opened: list[tuple[str, ...]] = []
         self.open_answers: tuple[int, str] = (0, "")
@@ -36,7 +38,8 @@ class Here:
         self.out, self.err = io.StringIO(), io.StringIO()
         state = root / "state"
         self.built = built_helper(state / "helpers")
-        self.installed = state / "helper" / PROGRAM
+        self.installed = installed_helper(state / "helper")
+        self.app = self.installed.parents[2]
         (root / "config.toml").write_text(f'[device]\ndeveloper_dir = "{XCODE_27}"\n')
         self.ctx = CliContext(
             env={"PHONESIMULATOR_STATE_DIR": str(state), "PHONESIMULATOR_CONFIG": str(root / "config.toml")},
@@ -59,6 +62,8 @@ class Here:
             return self.versions.get(argv[0], (127, ""))
         if asked == ("permissions",):
             return self.permissions.get(argv[0], (1, ""))
+        if asked == ("request",):
+            return self.requests.get(argv[0], (1, ""))
         return (1, "")
 
     def __call__(self, *argv: str) -> int:
@@ -81,7 +86,7 @@ def test_status_without_a_helper_says_how_to_build_one(tmp_path: Path) -> None:
     said = here.said()
     assert "native helper: none" in said and "usable: no -- PhoneSimulator's native helper is not built" in said
     assert f"built for this version: {here.built} (not built)" in said
-    assert f"installed at: {here.installed} (not installed)" in said
+    assert f"installed at: {here.app} (not installed)" in said
     assert f"Swift sources: {tmp_path / 'helper'}" in said
 
 
@@ -93,7 +98,7 @@ def test_status_names_the_installed_helper_and_its_version_as_text_or_json(tmp_p
     said = here.said()
     assert here.installed.read_bytes() == here.built.read_bytes(), "the built helper is installed at the one path"
     assert f"native helper: {here.installed} ({__version__}, wire 1, CoreSimulator 1171.7)" in said
-    assert f"installed at: {here.installed}\n" in said
+    assert f"installed at: {here.app}\n" in said
     assert "permissions:" not in said, "a helper that cannot say which it holds is not said to lack any"
     assert "usable: yes" in said and f"built for this version: {here.built}\n" in said
     assert "Swift sources: not in this install" in said
@@ -103,6 +108,7 @@ def test_status_names_the_installed_helper_and_its_version_as_text_or_json(tmp_p
     assert here("helper", "status", "--json") == 1
     status = json.loads(here.said())
     assert status["installed"] == str(here.installed) and status["path"] == str(here.installed)
+    assert status["app"] == str(here.app) and here.app.name == "PhoneSimulator Helper.app"
     assert status["version"] == "0.9.0" and status["usable"] is False and status["core_simulator"] is None
     assert "is version 0.9.0 (wire 1)" in status["reason"] and status["sources"] is None
 
@@ -127,15 +133,28 @@ def products(folder: Path, *, with_helper: bool = True) -> FakeXcrun:
     return FakeXcrun().on("swift", "build", then=answer)
 
 
+def sources(folder: Path, *, icon: bool = True) -> Path:
+    """The helper's Swift sources in `folder`, with the Info.plist and icon its app is made with."""
+    support = folder / "Support"
+    support.mkdir(parents=True)
+    (support / "Info.plist").write_text("<plist/>")
+    if icon:
+        (support / "AppIcon.icns").write_bytes(b"icns")
+    return folder
+
+
 def test_build_builds_with_the_scopes_xcode_and_puts_the_helper_where_it_is_found(tmp_path: Path) -> None:
-    here = Here(tmp_path, sources=tmp_path / "helper")
+    here = Here(tmp_path, sources=sources(tmp_path / "helper"))
     here.ctx.xcrun = here.xcrun = products(tmp_path / "Products")
     here.versions[str(here.built)] = (0, THIS)
     assert here("helper", "build") == 0
     assert here.built.is_file() and here.built.stat().st_mode & 0o111
+    app = here.built.parents[2]
+    assert app.name == "PhoneSimulator Helper.app" and (app / "Contents" / "Info.plist").read_text() == "<plist/>"
+    assert (app / "Contents" / "Resources" / "AppIcon.icns").is_file()
     assert here.xcrun.calls[0].developer_dir == XCODE_27
     assert f"from {tmp_path / 'helper'} with {XCODE_27}" in here.said()
-    assert f"built the native helper at {here.built} (CoreSimulator 1171.7)" in here.said()
+    assert f"built the native helper at {app} (CoreSimulator 1171.7)" in here.said()
 
 
 @pytest.mark.parametrize(
@@ -145,10 +164,11 @@ def test_build_builds_with_the_scopes_xcode_and_puts_the_helper_where_it_is_foun
         ("empty", "the build finished without a phonesimulator-helper"),
         ("old", "says version 0.9.0 (wire 1)"),
         ("silent", "says nothing readable"),
+        ("no icon", "could not be put in PhoneSimulator Helper.app"),
     ],
 )
 def test_build_that_does_not_give_a_usable_helper_says_why(tmp_path: Path, setup: str, complaint: str) -> None:
-    here = Here(tmp_path, sources=tmp_path / "helper")
+    here = Here(tmp_path, sources=sources(tmp_path / "helper", icon=setup != "no icon"))
     if setup == "fails":
         here.ctx.xcrun = FakeXcrun().on("swift", "build", rc=1, err="error: no such module 'Foo'")
     else:
@@ -180,7 +200,8 @@ class Signing:
     def signer(self) -> str:
         return "local:ABC123" if self.made else ""
 
-    def sign(self, binary: Path) -> None:
+    def sign(self, app: Path) -> None:
+        binary = app_executable(app)
         binary.write_text(binary.read_text() + "# signed\n")
 
 
@@ -196,7 +217,8 @@ def test_sign_makes_this_macs_certificate_once_and_installs_the_helper_signed_wi
     assert "signing with ABC123" in here.said() and "no helper to install yet" in here.said()
     executable(here.built)
     assert here("helper", "sign") == 0
-    assert f"installed {here.installed}, signed with it" in here.said()
+    assert f"installed {here.app}, signed with it" in here.said()
+    assert "Allow PhoneSimulator Helper once" in here.said()
     assert here.installed.read_text().endswith("# signed\n")
     here.versions[str(here.installed)] = (0, THIS)
     here("helper", "status")
@@ -240,8 +262,8 @@ def test_status_says_which_permissions_the_helper_holds_and_where_to_allow_the_o
     here.permissions[str(here.installed)] = permissions(True, False)
     assert here("helper", "status") == 0
     assert (
-        "permissions: Accessibility allowed, Screen Recording not allowed -- allow the helper in System Settings > "
-        "Privacy & Security > Screen Recording (`phonesimulator helper allow` opens them)"
+        "permissions: Accessibility allowed, Screen Recording not allowed -- allow PhoneSimulator Helper in System "
+        "Settings > Privacy & Security > Screen Recording (`phonesimulator helper request` asks)"
     ) in here.said()
     here.out.truncate(0)
     here.out.seek(0)
@@ -273,9 +295,10 @@ def test_allow_opens_the_panes_of_the_permissions_missing_and_shows_the_helper(t
     assert here.opened == [
         ("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",),
         ("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",),
-        ("-R", str(here.installed)),
+        ("-R", str(here.app)),
     ]
     assert "opened Privacy & Security > Accessibility and Screen Recording" in here.said()
+    assert "drag PhoneSimulator Helper into each list" in here.said()
     here.opened.clear()
     here.permissions[str(here.installed)] = permissions(True, True)
     assert here("helper", "allow") == 0 and here.opened == []
@@ -283,3 +306,91 @@ def test_allow_opens_the_panes_of_the_permissions_missing_and_shows_the_helper(t
     here.permissions[str(here.installed)] = permissions(False, True)
     here.open_answers = (1, "LSOpenURLsWithRole() failed")
     assert here("helper", "allow") == 1 and "System Settings did not open: LSOpenURLsWithRole" in here.err.getvalue()
+
+
+def requested(*parts: tuple[str, bool, bool, bool]) -> tuple[int, str]:
+    """What the helper prints for ``request``: each permission, whether it is allowed, asked for now, asked before."""
+    said = [{"name": name, "ok": ok, "requested": now, "asked_before": before} for name, ok, now, before in parts]
+    ok = all(part["ok"] for part in said)
+    return (0 if ok else 1, json.dumps({"ok": ok, "parts": said}))
+
+
+def test_request_needs_an_installed_helper_that_says_what_it_asked_for(tmp_path: Path) -> None:
+    here = Here(tmp_path)
+    assert here("helper", "request") == 1 and "no helper is installed yet" in here.err.getvalue()
+    executable(here.built)
+    here.versions[str(here.installed)] = (0, THIS)
+    here("helper", "status")
+    assert here("helper", "request") == 1 and "did not say which permissions it asked for" in here.err.getvalue()
+
+
+def test_request_lets_macos_prompt_the_first_time_and_opens_system_settings_after(tmp_path: Path) -> None:
+    here = Here(tmp_path)
+    executable(here.built)
+    here.versions[str(here.installed)] = (0, THIS)
+    here("helper", "status")
+    here.out.truncate(0)
+    here.out.seek(0)
+    here.requests[str(here.installed)] = requested(
+        ("screen_recording", False, True, False), ("accessibility", False, True, False)
+    )
+    assert here("helper", "request") == 0
+    assert here.opened == [], "macOS prompts for both: nothing else is opened"
+    assert "macOS asks to allow PhoneSimulator Helper Screen Recording and Accessibility" in here.said()
+    here.out.truncate(0)
+    here.out.seek(0)
+    here.requests[str(here.installed)] = requested(
+        ("screen_recording", False, True, True), ("accessibility", True, False, True)
+    )
+    assert here("helper", "request", "--json") == 0
+    assert here.opened == [
+        ("x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",),
+        ("-R", str(here.app)),
+    ], "macOS will not prompt again: System Settings is opened at it and the app shown"
+    assert json.loads(here.said()) == {
+        "program": "PhoneSimulator Helper",
+        "app": str(here.app),
+        "permissions": {"screen_recording": False, "accessibility": True},
+        "prompted": [],
+        "settings_opened": ["screen_recording"],
+    }
+    here.out.truncate(0)
+    here.out.seek(0)
+    here.opened.clear()
+    here.requests[str(here.installed)] = requested(
+        ("screen_recording", False, True, False), ("accessibility", False, False, True)
+    )
+    assert here("helper", "request") == 0
+    said = here.said()
+    assert "macOS asks to allow PhoneSimulator Helper Screen Recording" in said
+    assert "macOS will not ask again for Accessibility: opened Privacy & Security > Accessibility" in said
+
+
+def test_request_with_everything_allowed_does_nothing_and_says_so(tmp_path: Path) -> None:
+    here = Here(tmp_path)
+    executable(here.built)
+    here.versions[str(here.installed)] = (0, THIS)
+    here("helper", "status")
+    here.requests[str(here.installed)] = requested(
+        ("screen_recording", True, False, True), ("accessibility", True, False, False)
+    )
+    assert here("helper", "request") == 0 and here.opened == []
+    assert "PhoneSimulator Helper already holds every permission it needs" in here.said()
+
+
+def test_request_says_when_system_settings_did_not_open(tmp_path: Path) -> None:
+    here = Here(tmp_path)
+    executable(here.built)
+    here.versions[str(here.installed)] = (0, THIS)
+    here("helper", "status")
+    here.out.truncate(0)
+    here.out.seek(0)
+    here.open_answers = (1, "LSOpenURLsWithRole() failed")
+    here.requests[str(here.installed)] = requested(("accessibility", False, False, True))
+    assert here("helper", "request", "--json") == 1
+    assert "System Settings did not open" in here.err.getvalue()
+    assert json.loads(here.said())["settings_opened"] == []
+    here.out.truncate(0)
+    here.out.seek(0)
+    assert here("helper", "request") == 1
+    assert here.said() == "", "nothing was done to say"

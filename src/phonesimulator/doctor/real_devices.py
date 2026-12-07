@@ -52,7 +52,7 @@ CAPTURE_STARTED = "serving the screen of"
 CAPTURE_READING = "reading the screen of"
 #: What lets the helper read a cabled device's screen once macOS withheld the Camera.
 CAMERA_FIX = (
-    "In System Settings > Privacy & Security > Camera, allow phonesimulator-helper -- or the app that started "
+    "In System Settings > Privacy & Security > Camera, allow PhoneSimulator Helper -- or the app that started "
     "PhoneSimulator, "
     "which macOS may ask instead -- then unplug the device and plug it back in."
 )
@@ -110,7 +110,7 @@ async def check_cable_screen(ctx: DoctorContext) -> CheckResult:
     binary, why = await _helper_can(ctx, CAPTURE, "show a cabled device's screen")
     if binary is None:
         return CheckResult(name, "warn", why or "no native helper", "A cabled device's screen is shown by screenshots.")
-    return CheckResult(name, "ok", f"{binary} reads it; macOS asks once to let phonesimulator-helper use the Camera")
+    return CheckResult(name, "ok", f"{binary} reads it; macOS asks once to let PhoneSimulator Helper use the Camera")
 
 
 @dataclass(frozen=True)
@@ -173,7 +173,7 @@ async def check_camera(ctx: DoctorContext) -> CheckResult:
             "Unlock the device and plug it straight into the Mac; it is attached again by itself.",
         )
     if any(run.reading for run in runs):
-        return CheckResult(CAMERA, "ok", "macOS lets phonesimulator-helper use the Camera: it read a cabled device")
+        return CheckResult(CAMERA, "ok", "macOS lets PhoneSimulator Helper use the Camera: it read a cabled device")
     return CheckResult(
         CAMERA, "ok", "no cabled device's screen has been read yet; macOS asks for the Camera the first time"
     )

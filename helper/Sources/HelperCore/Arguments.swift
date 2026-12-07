@@ -9,6 +9,9 @@ public enum Command: Equatable, Sendable {
     case macApps
     case window(MacWindowOptions)
     case permissions
+    /// Ask macOS for Screen Recording and Accessibility where the helper lacks them -- its own prompts -- say what was
+    /// done as JSON, and exit 0 only if both were allowed already.
+    case request
     /// Serve one device on a unix socket until PhoneSimulator lets go of it.
     case serve(ServeOptions)
     /// Reach a device the way serving would -- its screen, a picture, input and the element tree -- say what worked as
@@ -23,6 +26,7 @@ public enum Command: Equatable, Sendable {
     public static let usage = """
         usage: phonesimulator-helper version
                phonesimulator-helper permissions
+               phonesimulator-helper request
                phonesimulator-helper mac-apps
                phonesimulator-helper window --pid PID --socket PATH [--window-id ID] [--parent-pid PID] [--accessibility on|off]
                                         [--overlay on|off]
@@ -52,6 +56,9 @@ public enum Command: Equatable, Sendable {
         case "permissions":
             try refuseLeftovers(options)
             return .permissions
+        case "request":
+            try refuseLeftovers(options)
+            return .request
         case "serve":
             let device = try DeviceOptions.take(&options)
             guard let socket = options.removeValue(forKey: "socket"), !socket.isEmpty else {

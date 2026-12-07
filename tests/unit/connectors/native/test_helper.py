@@ -16,6 +16,8 @@ from phonesimulator._version import __version__
 from phonesimulator.connectors.helper_process import helper_id
 from phonesimulator.connectors.native import helper as helper_module
 from phonesimulator.connectors.native.helper import (
+    APP,
+    DISPLAY_NAME,
     PROGRAM,
     AskVersion,
     CachedVersions,
@@ -25,6 +27,9 @@ from phonesimulator.connectors.native.helper import (
     HelperVersion,
     SelfCheck,
     SelfCheckPart,
+    app_executable,
+    app_of,
+    built_app,
     built_helper,
     capture_argv,
     find_helper,
@@ -33,6 +38,9 @@ from phonesimulator.connectors.native.helper import (
     helper_permissions,
     helper_sources,
     helper_version,
+    installed_helper,
+    make_app,
+    request_permissions,
     self_check,
 )
 from phonesimulator.host_copy import HostCopy
@@ -50,9 +58,11 @@ def _executable(path: Path) -> Path:
 
 
 def test_the_helper_ships_beside_the_package_and_is_built_per_version(tmp_path: Path) -> None:
-    assert helper_module.PACKAGED.parts[-3:] == ("phonesimulator", "_bin", PROGRAM)
-    assert built_helper(tmp_path) == tmp_path / f"native-{__version__}" / PROGRAM
-    assert built_helper(tmp_path, "9.9.9").parent.name == "native-9.9.9"
+    assert helper_module.PACKAGED_APP.parts[-3:] == ("phonesimulator", "_bin", APP)
+    assert app_executable(helper_module.PACKAGED_APP) == helper_module.PACKAGED
+    assert built_app(tmp_path) == tmp_path / f"native-{__version__}" / APP
+    assert built_helper(tmp_path) == app_executable(built_app(tmp_path))
+    assert built_app(tmp_path, "9.9.9").parent.name == "native-9.9.9"
 
 
 def test_the_configured_helper_is_used_only_when_it_runs_else_the_first_candidate_that_does(tmp_path: Path) -> None:
@@ -64,6 +74,10 @@ def test_the_configured_helper_is_used_only_when_it_runs_else_the_first_candidat
     assert find_helper(str(built), ()) == str(built)
     assert find_helper(str(plain), (built,)) is None
     assert find_helper("", (shipped, plain)) is None
+    app = _app(tmp_path / "configured", "#!/bin/sh\n").parents[2]
+    assert find_helper(str(app), ()) == str(app_executable(app)), "a configured app runs its executable"
+    (tmp_path / "Empty.app").mkdir()
+    assert find_helper(str(tmp_path / "Empty.app"), (built,)) is None
 
 
 @pytest.mark.parametrize(
@@ -117,6 +131,37 @@ async def test_a_helper_says_which_permissions_it_holds_or_nothing(
 
     assert await helper_permissions("/bin/h", run=run) == granted
     assert seen == [("/bin/h", "permissions")]
+
+
+@pytest.mark.parametrize(
+    ("out", "said"),
+    [
+        (json.dumps({"ok": False, "parts": [
+            {"name": "screen_recording", "ok": False, "requested": True, "asked_before": False},
+            {"name": "accessibility", "ok": False, "requested": True, "asked_before": True},
+        ]}), (("screen_recording", False, True), ("accessibility", False, False))),
+        ("", None),
+        ("[]", None),
+        (json.dumps({"parts": None}), None),
+        (json.dumps({"parts": [{"name": "accessibility", "ok": True}]}), None),
+    ],
+)  # fmt: skip
+async def test_a_helper_says_which_permissions_it_asked_macos_for(
+    out: str, said: tuple[tuple[str, bool, bool], ...] | None
+) -> None:
+    seen: list[tuple[str, ...]] = []
+
+    async def run(argv: Sequence[str]) -> tuple[int, str]:
+        seen.append(tuple(argv))
+        return 1, out
+
+    parts = await request_permissions("/bin/h", run=run)
+    assert seen == [("/bin/h", "request")]
+    if said is None:
+        assert parts is None
+    else:
+        assert parts is not None
+        assert tuple((part.name, part.ok, part.prompted) for part in parts) == said
 
 
 def test_only_a_helper_of_this_version_and_wire_is_usable() -> None:
@@ -305,27 +350,91 @@ def _program(path: Path, body: str) -> Path:
     return path
 
 
+def _app(folder: Path, body: str) -> Path:
+    """A helper app in `folder`, whose executable says `body`; answers the executable."""
+    app = folder / APP
+    (app / "Contents" / "Resources").mkdir(parents=True, exist_ok=True)
+    (app / "Contents" / "Info.plist").write_text("<plist/>")
+    (app / "Contents" / "Resources" / "AppIcon.icns").write_bytes(b"icns")
+    return _program(app_executable(app), body)
+
+
+def test_the_helper_is_an_app_whose_executable_is_found_inside_it(tmp_path: Path) -> None:
+    app = tmp_path / APP
+    assert APP == "PhoneSimulator Helper.app" and DISPLAY_NAME == "PhoneSimulator Helper"
+    assert app_executable(app) == app / "Contents" / "MacOS" / PROGRAM
+    assert app_of(app_executable(app)) == app
+    assert installed_helper(tmp_path) == app_executable(app)
+    outside = (
+        tmp_path / PROGRAM,
+        tmp_path / "Other.app" / "Contents" / "MacOS" / "other",
+        tmp_path / "Folder" / "Contents" / "MacOS" / PROGRAM,
+        tmp_path / "A.app" / "Bin" / "MacOS" / PROGRAM,
+        tmp_path / "A.app" / "Contents" / "Bin" / PROGRAM,
+    )
+    assert all(app_of(path) is None for path in outside)
+
+
 def test_the_helper_is_installed_at_one_path_and_replaced_there_whole_when_it_changes(tmp_path: Path) -> None:
     """A grant to the installed helper must survive an upgrade: same path, the new version renamed over the old."""
     from phonesimulator.connectors.native.helper import INSTALLED_RECORD, install_helper
 
-    target = tmp_path / "state" / "helper" / "phonesimulator-helper"
-    missing, shipped = tmp_path / "missing", _program(tmp_path / "v1" / "phonesimulator-helper", "#!/bin/sh\necho 1\n")
-    assert install_helper((missing,), target) is None and not target.exists()
+    target = installed_helper(tmp_path / "state" / "helper")
+    app = target.parents[2]
+    missing, shipped = tmp_path / "missing", _app(tmp_path / "v1", "#!/bin/sh\necho 1\n")
+    bare = _program(tmp_path / "bare" / PROGRAM, "#!/bin/sh\n")
+    assert install_helper((missing, bare), target) is None and not app.exists(), "only an app is installed"
+    assert install_helper((shipped,), tmp_path / "state" / PROGRAM) is None, "and only as an app"
     assert install_helper((missing, shipped), target) == target
     assert target.read_text() == shipped.read_text() and os.access(target, os.X_OK)
-    assert oct(target.parent.stat().st_mode & 0o777) == "0o700"
-    first = target.stat().st_ino
-    assert install_helper((shipped,), target) == target and target.stat().st_ino == first, "the same copy is kept"
+    assert (app / "Contents" / "Info.plist").read_text() == "<plist/>"
+    assert oct(app.parent.stat().st_mode & 0o777) == "0o700"
+    first = app.stat().st_ino
+    assert install_helper((shipped,), target) == target and app.stat().st_ino == first, "the same copy is kept"
     helper_module._hashed.clear()
-    assert install_helper((shipped,), target) == target and target.stat().st_ino == first, "compared, not copied"
-    upgrade = _program(tmp_path / "v2" / "phonesimulator-helper", "#!/bin/sh\necho 2\n")
+    assert install_helper((shipped,), target) == target and app.stat().st_ino == first, "compared, not copied"
+    (shipped.parents[1] / "Resources" / "AppIcon.icns").write_bytes(b"another icon")
+    assert install_helper((shipped,), target) == target and app.stat().st_ino != first, "any file of the app counts"
+    second = app.stat().st_ino
+    upgrade = _app(tmp_path / "v2", "#!/bin/sh\necho 2\n")
     assert install_helper((upgrade,), target) == target
-    assert target.read_text().endswith("echo 2\n") and target.stat().st_ino != first, "replaced by a rename"
-    assert sorted(path.name for path in target.parent.iterdir()) == [INSTALLED_RECORD, "phonesimulator-helper"]
-    (target.parent / INSTALLED_RECORD).write_text("{not json")
-    second = target.stat().st_ino
-    assert install_helper((upgrade,), target) == target and target.stat().st_ino != second, "an unreadable record"
+    assert target.read_text().endswith("echo 2\n") and app.stat().st_ino != second, "replaced by a rename"
+    assert sorted(path.name for path in app.parent.iterdir()) == [APP, INSTALLED_RECORD]
+    (app.parent / INSTALLED_RECORD).write_text("{not json")
+    third = app.stat().st_ino
+    assert install_helper((upgrade,), target) == target and app.stat().st_ino != third, "an unreadable record"
+
+
+def test_the_bare_helper_an_earlier_version_installed_is_removed_and_nothing_else(tmp_path: Path) -> None:
+    from phonesimulator.connectors.native.helper import install_helper
+
+    folder = tmp_path / "helper"
+    target = installed_helper(folder)
+    shipped = _app(tmp_path / "v1", "#!/bin/sh\n")
+    old = _program(folder / PROGRAM, "#!/bin/sh\necho old\n")
+    kept = _program(folder / "notes.txt", "mine")
+    assert install_helper((shipped,), target) == target
+    assert not old.exists() and kept.exists()
+    linked = folder / PROGRAM
+    linked.symlink_to(kept)
+    assert install_helper((shipped,), target) == target, "the app already in place"
+    assert not linked.is_symlink() and kept.read_text() == "mine"
+    (folder / PROGRAM).mkdir()
+    assert install_helper((shipped,), target) == target and (folder / PROGRAM).is_dir(), "a folder is not the helper"
+
+
+def test_the_bare_helper_that_cannot_be_removed_is_left(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from phonesimulator.connectors.native.helper import install_helper
+
+    folder = tmp_path / "helper"
+    old = _program(folder / PROGRAM, "#!/bin/sh\n")
+
+    def refuse(self: Path, missing_ok: bool = False) -> None:
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(Path, "unlink", refuse)
+    assert install_helper((_app(tmp_path / "v1", "#!/bin/sh\n"),), installed_helper(folder)) is not None
+    assert old.exists()
 
 
 class FakeSigning:
@@ -337,13 +446,15 @@ class FakeSigning:
     def signer(self) -> str:
         return self.who
 
-    def sign(self, binary: Path) -> None:
+    def sign(self, app: Path) -> None:
         from phonesimulator.platform.local_signing import SigningError
 
         if self.fails:
+            app_executable(app).write_text("half signed")
             raise SigningError("no identity")
-        self.signed.append(binary.name)
-        binary.write_text(binary.read_text() + "# signed\n")
+        self.signed.append(app.name)
+        executable = app_executable(app)
+        executable.write_text(executable.read_text() + "# signed\n")
 
 
 def test_an_installed_helper_is_signed_with_this_macs_certificate_and_again_when_the_signer_changes(
@@ -351,34 +462,88 @@ def test_an_installed_helper_is_signed_with_this_macs_certificate_and_again_when
 ) -> None:
     from phonesimulator.connectors.native.helper import INSTALLED_RECORD, install_helper
 
-    target = tmp_path / "helper" / "phonesimulator-helper"
-    shipped = _program(tmp_path / "v1" / "phonesimulator-helper", "#!/bin/sh\n")
+    target = installed_helper(tmp_path / "helper")
+    shipped = _app(tmp_path / "v1", "#!/bin/sh\n")
     local = FakeSigning("local:ABC")
     assert install_helper((shipped,), target, local) == target  # type: ignore[arg-type]
-    assert target.read_text().endswith("# signed\n") and local.signed == [
-        ".phonesimulator-helper." + str(os.getpid()) + ".part"
-    ]
+    assert target.read_text().endswith("# signed\n") and local.signed == [f".{APP}.{os.getpid()}.part"]
     assert install_helper((shipped,), target, local) == target and len(local.signed) == 1  # type: ignore[arg-type]
     named = FakeSigning("named:Developer ID Application: Someone")
     assert install_helper((shipped,), target, named) == target and len(named.signed) == 1  # type: ignore[arg-type]
     broken = FakeSigning("local:DEF", fails=True)
     assert install_helper((shipped,), target, broken) == target  # type: ignore[arg-type]
     assert target.read_text() == shipped.read_text(), "a copy that cannot be signed keeps the signature it shipped with"
-    assert json.loads((target.parent / INSTALLED_RECORD).read_text())["signer"] == ""
+    assert json.loads((target.parents[3] / INSTALLED_RECORD).read_text())["signer"] == ""
 
 
 def test_a_helper_that_cannot_be_installed_leaves_nothing_half_written(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     from phonesimulator.connectors.native.helper import install_helper
 
-    shipped = _program(tmp_path / "v1" / "phonesimulator-helper", "#!/bin/sh\n")
-    target = tmp_path / "helper" / "phonesimulator-helper"
+    shipped = _app(tmp_path / "v1", "#!/bin/sh\n")
+    target = installed_helper(tmp_path / "helper")
 
     def refuse(*_: object) -> None:
         raise OSError("read-only")
 
-    monkeypatch.setattr(helper_module.os, "replace", refuse)
+    monkeypatch.setattr(helper_module.os, "rename", refuse)
     assert install_helper((shipped,), target) is None
-    assert list(target.parent.iterdir()) == []
+    assert list(target.parents[3].iterdir()) == []
+
+
+def test_an_app_already_installed_is_swapped_in_one_step_and_a_swap_that_fails_leaves_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phonesimulator.connectors.native.helper import install_helper
+
+    target = installed_helper(tmp_path / "helper")
+    assert install_helper((_app(tmp_path / "v1", "#!/bin/sh\necho 1\n"),), target) == target
+    upgrade = _app(tmp_path / "v2", "#!/bin/sh\necho 2\n")
+    calls: list[tuple[str, str]] = []
+    real = helper_module._swap
+
+    def swap(first: Path, second: Path) -> None:
+        calls.append((first.name, second.name))
+        real(first, second)
+
+    monkeypatch.setattr(helper_module, "_swap", swap)
+    assert install_helper((upgrade,), target) == target and target.read_text().endswith("echo 2\n")
+    assert calls == [(f".{APP}.{os.getpid()}.part", APP)]
+    assert sorted(path.name for path in target.parents[3].iterdir()) == [APP, "installed.json"], "the old one is gone"
+    monkeypatch.setattr(helper_module, "_swap", real)
+    with pytest.raises(OSError):
+        helper_module._swap(tmp_path / "nothing", tmp_path / "neither")
+    third = _app(tmp_path / "v3", "#!/bin/sh\necho 3\n")
+
+    def refuse(first: Path, second: Path) -> None:
+        raise OSError("busy")
+
+    monkeypatch.setattr(helper_module, "_swap", refuse)
+    assert install_helper((third,), target) is None
+    assert target.read_text().endswith("echo 2\n"), "the installed app is left as it was"
+    assert sorted(path.name for path in target.parents[3].iterdir()) == [APP, "installed.json"]
+
+
+def test_a_built_helper_is_put_in_an_app_with_its_info_and_icon(tmp_path: Path) -> None:
+    support = tmp_path / "Support"
+    support.mkdir()
+    (support / "Info.plist").write_text("<plist>helper</plist>")
+    (support / "AppIcon.icns").write_bytes(b"icon")
+    binary = _program(tmp_path / "products" / PROGRAM, "#!/bin/sh\necho built\n")
+    binary.chmod(0o644)
+    app = tmp_path / "helpers" / "native-1" / APP
+    app.parent.mkdir(parents=True)
+    assert make_app(binary, support, app) == app_executable(app)
+    assert (app / "Contents" / "Info.plist").read_text() == "<plist>helper</plist>"
+    assert (app / "Contents" / "Resources" / "AppIcon.icns").read_bytes() == b"icon"
+    assert os.access(app_executable(app), os.X_OK) and app_executable(app).read_text().endswith("echo built\n")
+    binary.write_text("#!/bin/sh\necho again\n")
+    assert make_app(binary, support, app) == app_executable(app), "built again over the one there"
+    assert app_executable(app).read_text().endswith("echo again\n")
+    assert sorted(path.name for path in app.parent.iterdir()) == [APP]
+    (support / "AppIcon.icns").unlink()
+    with pytest.raises(OSError):
+        make_app(binary, support, app)
+    assert sorted(path.name for path in app.parent.iterdir()) == [APP], "nothing half made is left"
 
 
 @pytest.mark.parametrize(("window_id", "overlay"), [(None, False), (7, True)])

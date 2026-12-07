@@ -5,7 +5,11 @@
   the one built for this version -- whether this PhoneSimulator can use it, and where its Swift sources are;
 * ``build`` builds it from those sources with the scope's Xcode, for this Mac, into PhoneSimulator's state
   folder, where the native connector finds it. A release's wheel ships a built helper, so this is for a source
-  checkout, an sdist, or a helper built again after Xcode changed.
+  checkout, an sdist, or a helper built again after Xcode changed;
+* ``sign``, ``allow`` and ``request`` see to the macOS permissions the installed helper -- the app PhoneSimulator
+  Helper -- needs to drive macOS apps: ``request`` has it ask macOS for them, which shows macOS's own prompts the
+  first time, and opens System Settings where macOS will not prompt again; ``allow`` opens System Settings and shows
+  the app in the Finder.
 """
 
 from __future__ import annotations
@@ -13,21 +17,30 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import shutil
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from phonesimulator._version import __version__
 from phonesimulator.cli.context import CliContext
 from phonesimulator.connectors.native import wire
 from phonesimulator.connectors.native.helper import (
+    APP,
+    DISPLAY_NAME,
     PACKAGED,
     PROGRAM,
     HelperVersion,
+    PermissionRequest,
+    app_of,
+    built_app,
     built_helper,
     helper_permissions,
     helper_version,
     install_helper,
+    installed_helper,
     locate_helper,
+    make_app,
+    request_permissions,
 )
 from phonesimulator.host_copy import HostCopy
 from phonesimulator.platform.local_signing import LocalSigning, SigningError
@@ -61,6 +74,12 @@ def register(commands: Any) -> None:
         help="show where System Settings allows the helper (Accessibility, Screen Recording) and show the helper "
         "in the Finder, to drag it in; needed only to drive macOS apps",
     )
+    request = actions.add_parser(
+        "request",
+        help="have the helper ask macOS for the Screen Recording and Accessibility it lacks -- macOS's own prompts -- "
+        "and open System Settings for those macOS will not prompt for again; needed only to drive macOS apps",
+    )
+    request.add_argument("--json", action="store_true", help="print what was done as JSON")
     command.set_defaults(handler=run, action="status", json=False, force=False, scope=None, signing=None, identity=None)
 
 
@@ -69,6 +88,8 @@ def run(args: argparse.Namespace, ctx: CliContext) -> int:
         return _sign(args, ctx)
     if args.action == "allow":
         return asyncio.run(_allow(ctx))
+    if args.action == "request":
+        return asyncio.run(_request(args, ctx))
     return asyncio.run(_build(args, ctx) if args.action == "build" else _status(args, ctx))
 
 
@@ -88,7 +109,7 @@ def _sign(args: argparse.Namespace, ctx: CliContext) -> int:
     except SigningError as exc:
         ctx.complain(f"phonesimulator: {exc}")
         return 1
-    place = installed_helper_dir(ctx.env, ctx.home) / PROGRAM
+    place = installed_helper(installed_helper_dir(ctx.env, ctx.home))
     built = built_helper(helpers_dir(ctx.env, ctx.home))
     installed = install_helper((PACKAGED, built), place, signing)
     ctx.say(f"signing with {found}")
@@ -96,8 +117,9 @@ def _sign(args: argparse.Namespace, ctx: CliContext) -> int:
         ctx.say("no helper to install yet; the next one is signed with it")
         return 0
     ctx.say(
-        f"installed {installed}, signed with it. Allow it once in System Settings > Privacy & Security > Screen "
-        "Recording and > Accessibility (remove an earlier entry for it first); later versions keep that."
+        f"installed {app_of(installed)}, signed with it. Allow {DISPLAY_NAME} once in System Settings > Privacy & "
+        "Security > Screen Recording and > Accessibility (`phonesimulator helper request` asks; remove an earlier "
+        "entry for it first); later versions keep that."
     )
     return 0
 
@@ -109,7 +131,7 @@ def _wanted() -> str:
 async def _status(args: argparse.Namespace, ctx: CliContext) -> int:
     config = ctx.config().get(ctx.scope(args.scope))
     built = built_helper(helpers_dir(ctx.env, ctx.home))
-    place = installed_helper_dir(ctx.env, ctx.home) / PROGRAM
+    place = installed_helper(installed_helper_dir(ctx.env, ctx.home))
     signing = _signing(args, ctx)
     installed = install_helper((PACKAGED, built), place, signing)
 
@@ -133,6 +155,7 @@ async def _status(args: argparse.Namespace, ctx: CliContext) -> int:
             "reason": reason,
             "built": str(built),
             "installed": str(place),
+            "app": str(app_of(place)),
             "signed_by": signing.signer() or None,
             "permissions": granted,
             "sources": str(sources) if sources else None,
@@ -144,7 +167,7 @@ async def _status(args: argparse.Namespace, ctx: CliContext) -> int:
         ctx.say(f"native helper: {binary or 'none'}{described}")
         ctx.say("usable: yes" if usable else f"usable: no -- {reason}")
         ctx.say(f"built for this version: {built}" + ("" if built.is_file() else " (not built)"))
-        ctx.say(f"installed at: {place}" + ("" if installed else " (not installed)"))
+        ctx.say(f"installed at: {app_of(place)}" + ("" if installed else " (not installed)"))
         if granted is not None:
             ctx.say(_permissions_line(granted))
         signer = signing.signer()
@@ -171,8 +194,8 @@ def _permissions_line(granted: dict[str, bool]) -> str:
         return f"permissions: {held}"
     where = " and ".join(missing)
     return (
-        f"permissions: {held} -- allow the helper in System Settings > Privacy & Security > {where} "
-        "(`phonesimulator helper allow` opens them); simulators need neither, macOS apps need both"
+        f"permissions: {held} -- allow {DISPLAY_NAME} in System Settings > Privacy & Security > {where} "
+        "(`phonesimulator helper request` asks); simulators need neither, macOS apps need both"
     )
 
 
@@ -183,15 +206,23 @@ PERMISSION_URLS = {
 }
 
 
+def _installed(ctx: CliContext) -> Path | None:
+    """The installed helper's executable, or None -- said so -- when there is none yet."""
+    place = installed_helper(installed_helper_dir(ctx.env, ctx.home))
+    if place.is_file():
+        return place
+    ctx.complain(
+        "phonesimulator: no helper is installed yet: run `phonesimulator helper status` (or `phonesimulator helper "
+        "build`)"
+    )
+    return None
+
+
 async def _allow(ctx: CliContext) -> int:
     """Open the panes of the permissions the installed helper lacks, and show it in the Finder: macOS lets only a person
     grant them, so this goes as far as it can and says what is left to do."""
-    place = installed_helper_dir(ctx.env, ctx.home) / PROGRAM
-    if not place.is_file():
-        ctx.complain(
-            "phonesimulator: no helper is installed yet: run `phonesimulator helper status` (or `phonesimulator helper "
-            "build`)"
-        )
+    place = _installed(ctx)
+    if place is None:
         return 1
     granted = await helper_permissions(str(place), ctx.run)
     if granted is None:
@@ -201,18 +232,71 @@ async def _allow(ctx: CliContext) -> int:
     if not missing:
         ctx.say("the helper already holds every permission it needs")
         return 0
+    if not await _open_settings(ctx, place, missing):
+        return 1
+    panes = " and ".join(PERMISSION_PANES.get(name, name) for name in missing)
+    ctx.say(
+        f"opened Privacy & Security > {panes}, and showed the helper in the Finder: drag {DISPLAY_NAME} into each "
+        "list (or + and pick it), turn it on, then run `phonesimulator helper status` to check"
+    )
+    return 0
+
+
+async def _open_settings(ctx: CliContext, place: Path, missing: Sequence[str]) -> bool:
+    """Open System Settings at each permission in `missing`, and show the helper's app in the Finder; False -- said
+    so -- when System Settings did not open."""
     for name in missing:
         code, out = await open_in_mac(PERMISSION_URLS.get(name, PERMISSION_URLS["accessibility"]), ctx.run)
         if code != 0:
             ctx.complain(f"phonesimulator: System Settings did not open: {out.strip()[:200]}")
-            return 1
-    await show_in_finder(place, ctx.run)
-    panes = " and ".join(PERMISSION_PANES.get(name, name) for name in missing)
-    ctx.say(
-        f"opened Privacy & Security > {panes}, and showed the helper in the Finder: drag phonesimulator-helper into "
-        "each list (or + and pick it), turn it on, then run `phonesimulator helper status` to check"
-    )
-    return 0
+            return False
+    await show_in_finder(app_of(place) or place, ctx.run)
+    return True
+
+
+async def _request(args: argparse.Namespace, ctx: CliContext) -> int:
+    """Have the installed helper ask macOS for the permissions it lacks. macOS shows its own prompt for each the first
+    time; for one it was asked for before, it shows none, so System Settings is opened at it and the app shown in the
+    Finder (as `_allow` does)."""
+    place = _installed(ctx)
+    if place is None:
+        return 1
+    parts = await request_permissions(str(place), ctx.run)
+    if parts is None:
+        ctx.complain(f"phonesimulator: the helper at {place} did not say which permissions it asked for")
+        return 1
+    missing = [part for part in parts if not part.ok]
+    prompted = [part.name for part in missing if part.prompted]
+    settings = [part.name for part in missing if not part.prompted]
+    opened = await _open_settings(ctx, place, settings) if settings else True
+    if args.json:
+        ctx.say(json.dumps({
+            "program": DISPLAY_NAME,
+            "app": str(app_of(place)),
+            "permissions": {part.name: part.ok for part in parts},
+            "prompted": prompted,
+            "settings_opened": settings if opened else [],
+        }, indent=2))  # fmt: skip
+    elif opened or prompted:
+        ctx.say(_request_summary(parts, prompted, settings if opened else []))
+    return 0 if opened else 1
+
+
+def _request_summary(parts: Sequence[PermissionRequest], prompted: Sequence[str], settings: Sequence[str]) -> str:
+    """What `_request` did, said so a person knows what is left to do."""
+    if all(part.ok for part in parts):
+        return f"{DISPLAY_NAME} already holds every permission it needs"
+    said: list[str] = []
+    if prompted:
+        panes = " and ".join(PERMISSION_PANES.get(name, name) for name in prompted)
+        said.append(f"macOS asks to allow {DISPLAY_NAME} {panes}: answer its prompt and turn {DISPLAY_NAME} on")
+    if settings:
+        panes = " and ".join(PERMISSION_PANES.get(name, name) for name in settings)
+        said.append(
+            f"macOS will not ask again for {panes}: opened Privacy & Security > {panes} and showed {DISPLAY_NAME} "
+            "in the Finder; turn it on there (or drag it into the list)"
+        )
+    return "; ".join(said) + ". Then run `phonesimulator helper status` to check."
 
 
 async def _build(args: argparse.Namespace, ctx: CliContext) -> int:
@@ -239,13 +323,17 @@ async def _build(args: argparse.Namespace, ctx: CliContext) -> int:
     if not product.is_file():
         ctx.complain(f"phonesimulator: the build finished without a {PROGRAM} in {built.products}")
         return 1
-    ensure_private_dir(target.parent)
-    shutil.copy2(product, target)
-    target.chmod(0o755)
+    app = built_app(helpers)
+    try:
+        ensure_private_dir(app.parent)
+        make_app(product, sources / "Support", app)
+    except OSError as exc:
+        ctx.complain(f"phonesimulator: the built helper could not be put in {APP}: {exc}")
+        return 1
     version = await helper_version(str(target), ctx.run)
     if version is None or not version.usable:
         said = "nothing readable" if version is None else f"version {version.version} (wire {version.wire})"
         ctx.complain(f"phonesimulator: the helper built at {target} says {said}, not {_wanted()}")
         return 1
-    ctx.say(f"built the native helper at {target} (CoreSimulator {version.core_simulator or 'unknown'})")
+    ctx.say(f"built the native helper at {app} (CoreSimulator {version.core_simulator or 'unknown'})")
     return 0

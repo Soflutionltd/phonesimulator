@@ -9,12 +9,39 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 from collections.abc import Sequence
 from typing import Any
 
 Result = dict[str, Any]
 #: What a call on a device shut down outside PhoneSimulator answers, instead of what the device's tool said of it.
 SHUT_DOWN = "The device is shut down. sim_device boot starts it."
+
+
+#: What a tool error starts with when macOS withholds a permission the native helper needs to drive a macOS app: the
+#: code, then a JSON object naming the permissions and the program to allow, then the sentence a person reads
+#: (docs/macos.md). The helper says it (`HelperCore/Permissions.swift`); wherever it lands in an error, it is put first.
+PERMISSION_MISSING = "macos_permission_missing"
+_PERMISSION_MISSING = re.compile(PERMISSION_MISSING + r': (\{"permissions":\[[^\]]*\],"program":"[^"]*"\}) ?')
+
+
+def permission_first(result: Result) -> Result:
+    """`result` with its text starting with the missing-permission code and its JSON, when it is an error that carries
+    them anywhere: what came before is kept, after them."""
+    blocks = result.get("content")
+    if not result.get("isError") or not isinstance(blocks, list) or not blocks or blocks[0].get("type") != "text":
+        return result
+    said = str(blocks[0].get("text", ""))
+    found = _PERMISSION_MISSING.search(said)
+    if found is None or found.start() == 0:
+        return result
+    rest = _PERMISSION_MISSING.sub("", said).strip()
+    lead = f"{PERMISSION_MISSING}: {found.group(1)} {rest}".rstrip()
+    moved: Result = {**result, "content": [{**blocks[0], "text": lead}, *blocks[1:]]}
+    structured = result.get("structuredContent")
+    if isinstance(structured, dict) and structured.get("text") == said:
+        moved["structuredContent"] = {**structured, "text": lead}
+    return moved
 
 
 class ToolRefused(Exception):

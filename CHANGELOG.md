@@ -22,7 +22,22 @@ Dates of 3.9.0 to 3.11.8 are those of the commits that set each version.
 
 ## [Unreleased]
 
+### Added
+
+- `phonesimulator helper request` has the helper ask macOS for the Screen Recording and Accessibility it lacks, with
+  macOS's own prompts, and opens System Settings for those macOS will not prompt for again. A helper that starts to
+  show a macOS app asks by itself, once, for what that app needs.
+- A tool call refused for a missing macOS permission answers an error starting with the stable code
+  `macos_permission_missing:` and a JSON object naming the permissions and the program to allow
+  ([macOS apps](docs/macos.md#the-missing-permission-error)).
+
 ### Changed
+
+- The native helper is an app, PhoneSimulator Helper (`PhoneSimulator Helper.app`, with the PhoneSimulator icon), so
+  System Settings > Privacy & Security and macOS's prompts show it by that name instead of a grey
+  `phonesimulator-helper` line. It is installed at `~/Library/Application Support/PhoneSimulator/helper/PhoneSimulator
+  Helper.app`, and the bare program earlier versions installed there is removed: allow the app once again, and remove
+  the old `phonesimulator-helper` entries. `connectors.native.helper_path` may name an app as well as a program.
 
 - `sim_device list` only counts the simulators that are shut down, by runtime, instead of spelling each one out: on a
   Mac with sixty of them the answer goes from about 7,000 characters to a few hundred. One PhoneSimulator made, one

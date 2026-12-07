@@ -90,7 +90,7 @@ PhoneSimulator reaches a device through Xcode's `devicectl`, with the Xcode in `
 
 With the device plugged in, PhoneSimulator's native helper reads its screen the way QuickTime does and serves it as a
 simulator's: screenshots, and H.264 at the viewer's frame rate. The first time, macOS asks whether
-**phonesimulator-helper** may use the Camera -- that is how macOS names reading a device's screen -- and PhoneSimulator uses
+**PhoneSimulator Helper** may use the Camera -- that is how macOS names reading a device's screen -- and PhoneSimulator uses
 screenshots until you allow it. A cable that could not show the screen -- the Camera not yet allowed, the device
 locked -- is tried again by itself, 15 seconds later, a minute after that, then every five minutes until it does,
 beside the session that shows screenshots meanwhile; `sim_device restart` tries at once. While the screen is read, the device's status bar shows 9:41; the capture runs only
@@ -331,7 +331,7 @@ are put back. See the [configuration reference](reference/configuration.md).
 | `WebDriverAgent is still building an element tree an earlier read gave up on; the touch was not sent` | Nothing was done on the device. Call again in a moment, or wait for a snapshot that reads the tree again ([long screens](#long-screens)) |
 | `WebDriverAgent closed the connection without answering; it may have restarted` | A read was asked once more already. If it keeps happening, `sim_device health` says whether WebDriverAgent still runs |
 | `the text reader did not answer a reading of the screen within 5 seconds` | It is started again for the next reading. If it keeps happening, look in `daemon.log` for `the event loop was held` or `reading the screen took`, which say whether the daemon or Vision was slow; `perception.ocr_timeout_ms` gives a reading longer |
-| `Its cable could not show the screen (… Camera …)` | Allow phonesimulator-helper in System Settings › Privacy & Security › Camera, then pick the device again |
+| `Its cable could not show the screen (… Camera …)` | Allow PhoneSimulator Helper in System Settings › Privacy & Security › Camera, then pick the device again |
 | `no screen of a cabled device called … is among this Mac's capture devices` | Unplug and plug the cable back in with the device unlocked |
 | `Its profile does not cover this device` | `phonesimulator wda setup --device <udid>` |
 | `Your development team has reached the maximum number of registered iPhone devices` | A personal team registers only a few devices: remove one in your developer account, or use a team that has room |

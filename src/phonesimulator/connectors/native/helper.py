@@ -6,13 +6,16 @@ element tree through Apple's frameworks. It lives the life every helper does (`c
 process group, the scope's Xcode, a unix socket and pid file in the host's run folder, ready when it answers, and a
 helper a crashed host left running ended the next time that host starts. What is the native helper's own is here:
 
+* **an app**, ``PhoneSimulator Helper.app`` (`APP`), whose executable is `PROGRAM`: macOS shows a program in an app
+  bundle by its name and icon -- in System Settings > Privacy & Security and in its own permission prompts -- where a
+  bare program is a grey line named after its file;
 * **found** where it is (`find_helper`): the configured path, else the installed copy (`install_helper`), else the copy
   shipped inside PhoneSimulator's wheel, else the copy `phonesimulator helper build` built for this version;
 * **installed** at one path that stays the same across versions (`install_helper`): a package manager unpacks every
   release into a folder of its own, and macOS keeps a Screen Recording or Accessibility grant for one path and one
   code identity. The helper is signed with a designated requirement on its identifier rather than its hash
-  (``make helper-build``), and a new version replaces the installed copy in place, so a grant made once survives an
-  upgrade;
+  (``make helper-build``), and a new version replaces the installed app in place, in one rename, so a grant made once
+  survives an upgrade;
 * **asked its version** (`helper_version`) -- a helper of another version or wire protocol is not used -- and, by the
   doctor, **to check a device** (`self_check`): reach its screen, a picture, input and the element tree, and say which
   worked;
@@ -25,6 +28,7 @@ helper a crashed host left running ended the next time that host starts. What is
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import hashlib
 import json
 import os
@@ -47,12 +51,36 @@ from phonesimulator.platform.process import Runner
 from phonesimulator.storage.private import ensure_private_dir, write_atomic
 
 PROGRAM = "phonesimulator-helper"
+#: What macOS calls the helper: in System Settings, in its permission prompts, in the Finder.
+DISPLAY_NAME = "PhoneSimulator Helper"
+#: The app bundle the helper is shipped, built and installed as; its executable is `PROGRAM`.
+APP = f"{DISPLAY_NAME}.app"
+#: What the app bundle holds besides its executable, from the helper's ``Support`` folder.
+APP_INFO = "Info.plist"
+APP_ICON = "AppIcon.icns"
 #: How long a self-check may take: the first read of a device's element tree waits for its accessibility to wake up.
 SELF_CHECK_TIMEOUT_S = 60.0
 #: The folder under the run folder the helpers' sockets and pid files are kept in.
 FOLDER = "native"
-#: Where the wheel ships the helper, beside this package.
-PACKAGED = Path(__file__).resolve().parents[2] / "_bin" / PROGRAM
+
+
+def app_executable(app: Path) -> Path:
+    """The helper's executable inside its app bundle."""
+    return app / "Contents" / "MacOS" / PROGRAM
+
+
+def app_of(executable: Path) -> Path | None:
+    """The app bundle an executable is the helper of, or None when it is not inside one."""
+    macos = executable.parent
+    app = macos.parent.parent
+    if executable.name != PROGRAM or macos.name != "MacOS" or macos.parent.name != "Contents" or app.suffix != ".app":
+        return None
+    return app
+
+
+#: Where the wheel ships the helper's app, beside this package, and its executable.
+PACKAGED_APP = Path(__file__).resolve().parents[2] / "_bin" / APP
+PACKAGED = app_executable(PACKAGED_APP)
 _HERE = Path(__file__).resolve()
 #: Where the helper's Swift package is: inside the wheel, or at the top of a source checkout.
 SOURCE_CANDIDATES = (_HERE.parents[2] / "_helper_src", _HERE.parents[4] / "helper")
@@ -66,10 +94,21 @@ def _runnable(path: Path) -> bool:
     return path.is_file() and os.access(path, os.X_OK)
 
 
-def built_helper(helpers: Path, version: str = __version__) -> Path:
-    """Where `phonesimulator helper build` puts the helper for a version of PhoneSimulator, in the helpers folder
+def built_app(helpers: Path, version: str = __version__) -> Path:
+    """Where `phonesimulator helper build` puts the helper's app for a version of PhoneSimulator, in the helpers folder
     (`storage.app_support.helpers_dir`)."""
-    return helpers / f"native-{version}" / PROGRAM
+    return helpers / f"native-{version}" / APP
+
+
+def built_helper(helpers: Path, version: str = __version__) -> Path:
+    """The executable of the helper `phonesimulator helper build` built for a version of PhoneSimulator."""
+    return app_executable(built_app(helpers, version))
+
+
+def installed_helper(folder: Path) -> Path:
+    """The installed helper's executable, inside its app in the one folder it is run from
+    (`storage.app_support.installed_helper_dir`)."""
+    return app_executable(folder / APP)
 
 
 #: Each source's SHA-256 by its file facts, so a copy already in place is not read again on every look.
@@ -93,43 +132,112 @@ def _sha256(path: Path) -> str:
     return digest
 
 
-def install_helper(sources: Sequence[Path], target: Path, signing: LocalSigning | None = None) -> Path | None:
-    """The helper installed at `target`, from the first of `sources` that runs; None when there is none or it cannot be
-    written there.
+def _app_digest(app: Path) -> str:
+    """One SHA-256 for every file of an app bundle, each named by its place in it."""
+    digest = hashlib.sha256()
+    for path in sorted(found for found in app.rglob("*") if found.is_file() and not found.is_symlink()):
+        digest.update(f"{path.relative_to(app).as_posix()}\0{_sha256(path)}\n".encode())
+    return digest.hexdigest()
 
-    With `signing` set up (`platform.local_signing`), the copy is signed with this Mac's certificate -- or the identity
-    a person named -- so its designated requirement is that certificate and a grant made to it survives the next
-    version; otherwise it keeps the signature it shipped with. A copy from another source, or signed otherwise, is
-    replaced whole, in one rename: a helper already running keeps the copy it started from, and nothing ever runs half
-    a file. Two PhoneSimulator versions running at once take turns at it, which costs a copy, not a grant.
-    """
-    source = next((path for path in sources if _runnable(path)), None)
-    if source is None:
-        return None
-    record = target.with_name(INSTALLED_RECORD)
-    temporary = target.with_name(f".{target.name}.{os.getpid()}.part")
+
+#: renamex_np's flag for swapping two paths in one step (``<stdio.h>``).
+RENAME_SWAP = 0x2
+
+
+def _swap(first: Path, second: Path) -> None:
+    """Swap two paths in one rename, so whoever looks at either finds a whole one, never none."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.renamex_np(os.fsencode(first), os.fsencode(second), RENAME_SWAP) != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(second))
+
+
+def _put_in_place(new: Path, app: Path) -> None:
+    """Put the app bundle at `new` at `app` in one rename: swapped with the copy already there, which is then removed
+    (a helper running from it keeps running)."""
+    if os.path.lexists(app):
+        _swap(new, app)
+        shutil.rmtree(new, ignore_errors=True)
+    else:
+        os.rename(new, app)
+
+
+def _remove_bare(folder: Path) -> None:
+    """Remove the bare helper an earlier version installed in `folder`: the app replaces it. Only that file."""
+    bare = folder / PROGRAM
     try:
-        wanted = {"source": _sha256(source), "signer": signing.signer() if signing is not None else ""}
+        if bare.is_symlink() or bare.is_file():
+            bare.unlink()
+    except OSError:
+        pass
+
+
+def install_helper(sources: Sequence[Path], target: Path, signing: LocalSigning | None = None) -> Path | None:
+    """The helper installed at `target` -- the executable inside an app bundle (`installed_helper`) -- from the app of
+    the first of `sources` that runs; None when there is none or it cannot be written there.
+
+    With `signing` set up (`platform.local_signing`), the app is signed with this Mac's certificate -- or the identity
+    a person named -- so its designated requirement is that certificate and a grant made to it survives the next
+    version; otherwise it keeps the signature it shipped with. An app from another source, or signed otherwise, is
+    replaced whole, in one rename: a helper already running keeps the copy it started from, and nothing ever runs half
+    an app. Two PhoneSimulator versions running at once take turns at it, which costs a copy, not a grant. The bare
+    program an earlier version installed beside it is removed once the app is in place.
+    """
+    source_app = next((found for path in sources if _runnable(path) and (found := app_of(path)) is not None), None)
+    app = app_of(target)
+    if source_app is None or app is None:
+        return None
+    record = app.with_name(INSTALLED_RECORD)
+    temporary = app.with_name(f".{app.name}.{os.getpid()}.part")
+    try:
+        wanted = {"source": _app_digest(source_app), "signer": signing.signer() if signing is not None else ""}
         try:
             if _runnable(target) and json.loads(record.read_text()) == wanted:
+                _remove_bare(app.parent)
                 return target
         except (OSError, ValueError):
             pass
-        ensure_private_dir(target.parent)
-        shutil.copyfile(source, temporary)
-        temporary.chmod(0o755)
+        ensure_private_dir(app.parent)
+        _copy_app(source_app, temporary)
         if wanted["signer"] and signing is not None:
             try:
                 signing.sign(temporary)
             except SigningError:
-                shutil.copyfile(source, temporary)
+                _copy_app(source_app, temporary)
                 wanted["signer"] = ""
-        os.replace(temporary, target)
+        _put_in_place(temporary, app)
         write_atomic(record, json.dumps(wanted).encode(), mode=0o600)
+        _remove_bare(app.parent)
         return target
     except OSError:
-        temporary.unlink(missing_ok=True)
+        shutil.rmtree(temporary, ignore_errors=True)
         return None
+
+
+def _copy_app(source: Path, copy: Path) -> None:
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(source, copy, symlinks=True)
+
+
+def make_app(binary: Path, support: Path, app: Path) -> Path:
+    """Put a built helper in an app bundle at `app`, with the Info.plist and icon of the helper's ``Support`` folder,
+    replacing one already there; answers its executable. `OSError` when one of them cannot be read or written."""
+    temporary = app.with_name(f".{app.name}.{os.getpid()}.part")
+    try:
+        shutil.rmtree(temporary, ignore_errors=True)
+        executable = app_executable(temporary)
+        resources = temporary / "Contents" / "Resources"
+        ensure_private_dir(executable.parent)
+        resources.mkdir()
+        shutil.copyfile(support / APP_INFO, temporary / "Contents" / APP_INFO)
+        shutil.copyfile(support / APP_ICON, resources / APP_ICON)
+        shutil.copyfile(binary, executable)
+        executable.chmod(0o755)
+        _put_in_place(temporary, app)
+    except OSError:
+        shutil.rmtree(temporary, ignore_errors=True)
+        raise
+    return app_executable(app)
 
 
 def helper_sources(candidates: Sequence[Path] = SOURCE_CANDIDATES) -> Path | None:
@@ -140,10 +248,14 @@ def helper_sources(candidates: Sequence[Path] = SOURCE_CANDIDATES) -> Path | Non
 def find_helper(configured: str, candidates: Sequence[Path]) -> str | None:
     """The helper to run: the configured one when it runs, else the first candidate installed.
 
-    A configured path that cannot be run is not quietly replaced by another copy: the person named that one.
+    A configured path that cannot be run is not quietly replaced by another copy: the person named that one. A
+    configured app bundle runs its executable.
     """
     if configured:
-        return configured if _runnable(Path(configured)) else None
+        named = Path(configured)
+        if named.suffix == ".app" and named.is_dir():
+            named = app_executable(named)
+        return str(named) if _runnable(named) else None
     return next((str(path) for path in candidates if _runnable(path)), None)
 
 
@@ -223,6 +335,41 @@ async def helper_permissions(binary: str, run: Runner = process.run) -> dict[str
         if not isinstance(data, dict) or not isinstance(data.get("parts"), list):
             return None
         return {str(part["name"]): bool(part["ok"]) for part in data["parts"]}
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+@dataclass(frozen=True)
+class PermissionRequest:
+    """What ``phonesimulator-helper request`` did for one permission."""
+
+    name: str
+    #: Whether macOS had allowed it already.
+    ok: bool
+    #: Whether macOS was asked for it now.
+    requested: bool
+    #: Whether the helper had asked for it before: macOS shows its prompt only the first time, so it will not again.
+    asked_before: bool
+
+    @property
+    def prompted(self) -> bool:
+        """Whether macOS shows its own prompt for it now."""
+        return self.requested and not self.asked_before
+
+
+async def request_permissions(binary: str, run: Runner = process.run) -> tuple[PermissionRequest, ...] | None:
+    """Have a helper ask macOS for the permissions it lacks -- macOS's own prompts, naming PhoneSimulator Helper -- and
+    say what it did for each; None when it cannot be run or says nothing readable. It exits 1 while one is missing, and
+    says which all the same."""
+    _, out = await run((binary, "request"))
+    try:
+        data: object = json.loads(out)
+        if not isinstance(data, dict) or not isinstance(data.get("parts"), list):
+            return None
+        return tuple(
+            PermissionRequest(str(part["name"]), bool(part["ok"]), bool(part["requested"]), bool(part["asked_before"]))
+            for part in data["parts"]
+        )
     except (ValueError, KeyError, TypeError):
         return None
 
