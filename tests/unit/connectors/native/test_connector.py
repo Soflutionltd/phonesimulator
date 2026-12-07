@@ -216,11 +216,11 @@ def test_a_helper_is_looked_for_in_the_wheel_and_then_where_it_is_built(
     monkeypatch.setenv(STATE_DIR_ENV, str(tmp_path))
     built = built_helper(tmp_path / "helpers")
     assert tuple(default_candidates()) == (PACKAGED, built)
-    # Once there is one to run, it is installed at the one path a grant is kept for, and that copy comes first.
+    # Once there is one to run, its app is installed at the one path a grant is kept for, and that copy comes first.
     built.parent.mkdir(parents=True)
     built.write_text("#!/bin/sh\n")
     built.chmod(0o755)
-    installed = tmp_path / "helper" / "phonesimulator-helper"
+    installed = tmp_path / "helper" / "PhoneSimulator Helper.app" / "Contents" / "MacOS" / "phonesimulator-helper"
     assert tuple(default_candidates()) == (installed, PACKAGED, built) and installed.read_text() == "#!/bin/sh\n"
 
 

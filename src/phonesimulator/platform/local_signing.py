@@ -194,7 +194,8 @@ class LocalSigning:
         return found
 
     def sign(self, binary: Path) -> None:
-        """Sign `binary` with the named identity, else this Mac's; `SigningError` when neither can."""
+        """Sign `binary` -- the helper's app, signed whole, or a program -- with the named identity, else this Mac's;
+        `SigningError` when neither can."""
         argv: tuple[str, ...]
         if self.configured:
             argv = (CODESIGN, "--force", "--sign", self.configured, "--identifier", HELPER_IDENTIFIER,

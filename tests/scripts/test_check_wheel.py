@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The wheel check: every wheel carries the helper's sources, a release wheel the executable universal helper."""
+"""The wheel check: every wheel carries the helper's sources, a release wheel the helper's app, universal."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from check_wheel import SOURCES, UNIVERSAL_MAGIC, main, problems, wheel_tags
+from check_wheel import APP_FILES, SOURCES, UNIVERSAL_MAGIC, main, problems, wheel_tags
 from hatch_build import BINARY_TARGET, MAC_TAG
 
 WHEEL_METADATA = "phonesimulator-1.0.0.dist-info/WHEEL"
@@ -21,6 +21,7 @@ def wheel(
     binary: bytes | None = UNIVERSAL_MAGIC + b"slices",
     mode: int = 0o755,
     tag: str | None = MAC_TAG,
+    app_files: tuple[str, ...] = APP_FILES,
 ) -> Path:
     with zipfile.ZipFile(path, "w") as archive:
         if sources:
@@ -30,6 +31,8 @@ def wheel(
             info = zipfile.ZipInfo(BINARY_TARGET)
             info.external_attr = (0o100000 | mode) << 16
             archive.writestr(info, binary)
+            for name in app_files:
+                archive.writestr(name, "app\n")
         if tag is not None:
             archive.writestr(WHEEL_METADATA, f"Wheel-Version: 1.0\nRoot-Is-Purelib: false\nTag: {tag}\n")
     return path
@@ -52,6 +55,13 @@ def test_a_release_wheel_without_the_helper(tmp_path: Path) -> None:
     assert problems(wheel(tmp_path / "w.whl", binary=None), helper=True) == [
         f"w.whl: carries no helper at {BINARY_TARGET}"
     ]
+
+
+def test_a_helper_app_without_its_info_icon_or_signature(tmp_path: Path) -> None:
+    assert problems(wheel(tmp_path / "w.whl", app_files=APP_FILES[1:]), helper=True) == [
+        f"w.whl: the helper's app is missing {APP_FILES[0]}"
+    ]
+    assert APP_FILES[0] == "phonesimulator/_bin/PhoneSimulator Helper.app/Contents/Info.plist"
 
 
 def test_a_helper_that_cannot_run_on_both_architectures_or_at_all(tmp_path: Path) -> None:

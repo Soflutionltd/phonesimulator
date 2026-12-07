@@ -9,12 +9,22 @@ HELPER_CODECOV = $$(swift test --package-path $(HELPER) --show-codecov-path)
 # One build per architecture, each in a folder of its own, joined with lipo: swift build's own multi-arch build
 # (XCBuild) mishandles the targets' Swift language modes on Swift 6.1, the toolchain CI's macOS runners have.
 HELPER_ARCHS := arm64 x86_64
-HELPER_RELEASE := $(HELPER)/.build/universal/phonesimulator-helper
+HELPER_UNIVERSAL := $(HELPER)/.build/universal
+HELPER_BINARY := $(HELPER_UNIVERSAL)/phonesimulator-helper
+# The helper is an app, so macOS shows it by its name and icon in System Settings and in its permission prompts. Its
+# name has a space: these paths are only ever used quoted in recipes, never as make targets.
+HELPER_APP_NAME := PhoneSimulator Helper.app
+HELPER_RELEASE := $(HELPER_UNIVERSAL)/$(HELPER_APP_NAME)
 # A development identity preserves local permission grants over rebuilds. Release artifacts stay ad hoc.
 HELPER_SIGN_IDENTITY ?= -
 HELPER_SIGN_IDENTIFIER := dev.phonesimulator.helper
-# Where `make helper-release` leaves the signed helper a release wheel carries (PHONESIMULATOR_HELPER_BINARY).
-HELPER_DIST := dist/helper/phonesimulator-helper
+# Where `make helper-release` leaves the signed helper app a release wheel carries (PHONESIMULATOR_HELPER_APP).
+HELPER_DIST_DIR := dist/helper
+HELPER_DIST := $(HELPER_DIST_DIR)/$(HELPER_APP_NAME)
+# The helper app's icon, made from the brand icon by `make helper-icon` and committed.
+HELPER_ICON_SOURCE := docs/media/brand/phonesimulator-icon.svg
+HELPER_ICON := $(HELPER)/Support/AppIcon.icns
+HELPER_ICONSET := $(HELPER)/.build/AppIcon.iconset
 
 # The app SDK (PhoneSimulatorKit, the package at the top of the repository) is tested on an iOS simulator. SDK_DEVELOPER_DIR
 # picks the Xcode -- never xcode-select -- and SDK_DESTINATION the simulator: run the tests with each Xcode you support.
@@ -29,7 +39,7 @@ SDK_XCODEBUILD = $(if $(SDK_DEVELOPER_DIR),DEVELOPER_DIR="$(SDK_DEVELOPER_DIR)")
 SDK_MARKERS := /v1/hierarchy PhoneSimulator/apps SWIFTUI_VIEW_DEBUG
 
 .PHONY: help install lint lint-python typecheck guards lint-viewer test test-python test-viewer coverage \
-	coverage-python coverage-viewer viewer-bundle format generate helper-build helper-release helper-test \
+	coverage-python coverage-viewer viewer-bundle format generate helper-build helper-release helper-icon helper-test \
 	helper-coverage live live-device sdk-lint sdk-test sdk-app-test sdk-coverage sdk-release-check sdk-all
 
 help: ## Show available commands
@@ -87,30 +97,47 @@ viewer-bundle: ## Rebuild the viewer, then check the committed page bundle and t
 	cd $(VIEWER) && npm run build
 	uv run --no-project python scripts/check_viewer_bundle.py
 
-helper-build: ## Build and sign the native helper for both Mac architectures (ad hoc unless HELPER_SIGN_IDENTITY is set)
-	mkdir -p $(dir $(HELPER_RELEASE))
+helper-build: ## Build the native helper for both Mac architectures as PhoneSimulator Helper.app, signed (ad hoc unless HELPER_SIGN_IDENTITY is set)
+	mkdir -p $(HELPER_UNIVERSAL)
 	set -e; built=""; for arch in $(HELPER_ARCHS); do \
 		build="swift build --package-path $(HELPER) -c release --triple $$arch-apple-macosx14.0 \
 			--scratch-path $(HELPER)/.build/release-$$arch"; \
 		$$build; built="$$built $$($$build --show-bin-path)/phonesimulator-helper"; \
-	done; lipo -create -output $(HELPER_RELEASE) $$built
-	lipo $(HELPER_RELEASE) -verify_arch arm64 x86_64
+	done; lipo -create -output $(HELPER_BINARY) $$built
+	for arch in $(HELPER_ARCHS); do lipo $(HELPER_BINARY) -verify_arch $$arch; done
+	rm -rf "$(HELPER_RELEASE)"
+	mkdir -p "$(HELPER_RELEASE)/Contents/MacOS" "$(HELPER_RELEASE)/Contents/Resources"
+	cp $(HELPER)/Support/Info.plist "$(HELPER_RELEASE)/Contents/Info.plist"
+	cp $(HELPER_ICON) "$(HELPER_RELEASE)/Contents/Resources/AppIcon.icns"
+	cp $(HELPER_BINARY) "$(HELPER_RELEASE)/Contents/MacOS/phonesimulator-helper"
 	# Linker signatures alone do not give live runs the release helper's code identity. Signed ad hoc, its designated
 	# requirement names the identifier rather than the hash, so a Screen Recording or Accessibility grant to the
-	# installed helper survives the next version (connectors/native/helper.py, install_helper).
+	# installed helper survives the next version (connectors/native/helper.py, install_helper). The app is signed
+	# whole, so its Info.plist and icon are sealed in its signature too.
 	codesign --force --sign "$(HELPER_SIGN_IDENTITY)" --identifier "$(HELPER_SIGN_IDENTIFIER)" \
-		$(if $(filter -,$(HELPER_SIGN_IDENTITY)),-r='designated => identifier "$(HELPER_SIGN_IDENTIFIER)"') $(HELPER_RELEASE)
-	codesign --verify --strict --arch arm64 $(HELPER_RELEASE)
-	codesign --verify --strict --arch x86_64 $(HELPER_RELEASE)
+		$(if $(filter -,$(HELPER_SIGN_IDENTITY)),-r='designated => identifier "$(HELPER_SIGN_IDENTIFIER)"') "$(HELPER_RELEASE)"
+	codesign --verify --strict --arch arm64 "$(HELPER_RELEASE)"
+	codesign --verify --strict --arch x86_64 "$(HELPER_RELEASE)"
 
 # Even a command-line development identity must not enter a release wheel.
 helper-release: override HELPER_SIGN_IDENTITY := -
-helper-release: helper-build ## The universal helper, signed ad hoc in both slices, where a release wheel takes it from
-	mkdir -p $(dir $(HELPER_DIST))
-	cp $(HELPER_RELEASE) $(HELPER_DIST)
-	codesign --verify --strict --arch arm64 $(HELPER_DIST)
-	codesign --verify --strict --arch x86_64 $(HELPER_DIST)
-	$(HELPER_DIST) version
+helper-release: helper-build ## The universal helper app, signed ad hoc in both slices, where a release wheel takes it from
+	mkdir -p $(HELPER_DIST_DIR)
+	rm -rf "$(HELPER_DIST)"
+	ditto "$(HELPER_RELEASE)" "$(HELPER_DIST)"
+	codesign --verify --strict --arch arm64 "$(HELPER_DIST)"
+	codesign --verify --strict --arch x86_64 "$(HELPER_DIST)"
+	"$(HELPER_DIST)/Contents/MacOS/phonesimulator-helper" version
+
+helper-icon: ## Make the helper app's icon from the brand icon, with macOS's margin around it (needs rsvg-convert)
+	rm -rf $(HELPER_ICONSET)
+	mkdir -p $(HELPER_ICONSET)
+	set -e; for size in 16 32 128 256 512; do for scale in 1 2; do \
+		px=$$((size * scale)); margin=$$((px * 100 / 1024)); suffix=$$([ $$scale = 2 ] && echo @2x || true); \
+		rsvg-convert -w $$((px - 2 * margin)) -h $$((px - 2 * margin)) --page-width $$px --page-height $$px \
+			--left $$margin --top $$margin $(HELPER_ICON_SOURCE) -o $(HELPER_ICONSET)/icon_$${size}x$${size}$$suffix.png; \
+	done; done
+	iconutil -c icns $(HELPER_ICONSET) -o $(HELPER_ICON)
 
 helper-test: ## Run the native helper's Swift tests
 	swift test --package-path $(HELPER)

@@ -170,7 +170,7 @@ async def test_the_camera_check_says_what_the_cable_screen_s_helper_last_said_in
     (logs / "native-aaaa.log").write_text("[info] serving SIM on /s\n[error] the simulator went away\n")
     assert (await check_camera(ctx)).detail == nothing.detail
     camera = (
-        "macOS has not let phonesimulator-helper use the Camera, which reading a cabled device's screen needs: allow "
+        "macOS has not let PhoneSimulator Helper use the Camera, which reading a cabled device's screen needs: allow "
         "it in System Settings > Privacy & Security > Camera"
     )
     phone = logs / "native-bbbb.log"
@@ -188,7 +188,7 @@ async def test_the_camera_check_says_what_the_cable_screen_s_helper_last_said_in
         f"[info] serving the screen of {PHONE_UDID} on /s\n[info] reading the screen of Test iPhone from capture x\n"
     )
     allowed = await check_camera(ctx)
-    read = "macOS lets phonesimulator-helper use the Camera: it read a cabled device"
+    read = "macOS lets PhoneSimulator Helper use the Camera: it read a cabled device"
     assert (allowed.status, allowed.detail) == ("ok", read)
     locked = "Test iPhone has sent no picture of its screen in 15 seconds: is it unlocked?"
     phone.write_text(f"[info] serving the screen of {PHONE_UDID} on /s\n[error] {locked}\n")

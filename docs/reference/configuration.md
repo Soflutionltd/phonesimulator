@@ -206,7 +206,7 @@ Which connector drives devices. `auto` uses the native helper, the fastest, fall
 
 ### `connectors.native.helper_path`
 
-The native helper to run. Empty: the one shipped with PhoneSimulator, else the one `phonesimulator helper build` built.
+The native helper to run: its app, PhoneSimulator Helper.app, or a helper program. Empty: the one shipped with PhoneSimulator, else the one `phonesimulator helper build` built.
 
 - Default: empty
 - Allowed: an absolute path, or empty

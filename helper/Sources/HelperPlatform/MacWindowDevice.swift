@@ -33,9 +33,8 @@ public final class MacWindowDevice: Device, @unchecked Sendable {
             throw HelperFailure("the target app process has ended", status: 409)
         }
         guard !app.isHidden else { throw HelperFailure("the app is hidden; show its windows before connecting", status: 409) }
-        guard CGPreflightScreenCaptureAccess() else {
-            throw HelperFailure("allow this helper in Privacy & Security > Screen Recording", status: 403)
-        }
+        let missing = MacPermissions.requests.missing(MacPermission.needed(accessibility: options.accessibility))
+        guard !missing.contains(.screenRecording) else { throw MacPermissionMissing.failure(missing) }
         self.options = options
         application = app
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
@@ -92,8 +91,13 @@ public final class MacWindowDevice: Device, @unchecked Sendable {
     }
     private func reader() throws -> MacAccessibility {
         try requireAlive()
-        guard let accessibility else { throw HelperFailure("allow the helper in Privacy & Security > Accessibility", status: 403) }
-        return accessibility
+        if let accessibility { return accessibility }
+        guard options.accessibility else {
+            throw HelperFailure("this helper was started with Accessibility off (mac.apps.accessibility)", status: 409)
+        }
+        guard MacPermissions.granted(.accessibility) else { throw MacPermissionMissing.failure([.accessibility]) }
+        // Allowed after this helper started: the next session reads the app through it.
+        throw HelperFailure("Accessibility was allowed after this session started; select the app again", status: 409)
     }
     public func elements(at points: [ScreenPoint]) async throws -> [AXNode?] {
         let bounds = try bounds()

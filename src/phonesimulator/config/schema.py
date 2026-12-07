@@ -519,10 +519,9 @@ SETTINGS: tuple[Setting, ...] = (
             "screen. `mcpbridge` shows the screen and reads it through Xcode 27, without touching it, and is used "
             "only when named."),
     Setting("native_helper_path", "connectors.native.helper_path", "",
-            AbsolutePath(example="/usr/local/bin/phonesimulator-helper"),
-            "The native helper to run. Empty: the one shipped with PhoneSimulator, else the one `phonesimulator helper "
-            "build` "
-            "built.",
+            AbsolutePath(example="/Users/you/Applications/PhoneSimulator Helper.app"),
+            "The native helper to run: its app, PhoneSimulator Helper.app, or a helper program. Empty: the one shipped "
+            "with PhoneSimulator, else the one `phonesimulator helper build` built.",
             effect="next_device", sensitive=True),
     Setting("native_hid_transport", "connectors.native.hid_transport", "auto", Choice(("auto", "dtuhid", "indigo")),
             "How the native helper sends touches, buttons and keys. `auto` uses dtuhid, the input service simulators "

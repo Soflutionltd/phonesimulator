@@ -42,7 +42,7 @@ from phonesimulator.connectors.mcpbridge.client import find_bridge
 from phonesimulator.connectors.mcpbridge.reader import BridgeReader
 from phonesimulator.connectors.native import connector as native
 from phonesimulator.connectors.native.helper import (
-    PROGRAM,
+    APP,
     HelperVersion,
     SelfCheck,
     helper_version,
@@ -477,8 +477,8 @@ async def _gui_session(ctx: DoctorContext) -> CheckResult:
 
 
 def _installed_helper(ctx: DoctorContext) -> Path:
-    """The helper's one path across upgrades: the one a person allows (`install_helper`)."""
-    return installed_helper_dir(ctx.env) / PROGRAM
+    """The helper's one app across upgrades: the one a person allows (`install_helper`)."""
+    return installed_helper_dir(ctx.env) / APP
 
 
 def _kept(ctx: DoctorContext) -> bool:

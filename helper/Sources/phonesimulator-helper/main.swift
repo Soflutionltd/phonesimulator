@@ -79,6 +79,11 @@ case .window(let options):
     MacWindowDevice.initialize(overlay: options.overlay)
     Task {
         do {
+            // macOS's own prompts for what this window needs and the helper lacks, asked once in this process.
+            let requested = MacPermissions.requests.request(MacPermission.needed(accessibility: options.accessibility))
+            if !requested.ok {
+                Log().info("mac-permission-request: " + String(decoding: JSON.encode(requested), as: UTF8.self))
+            }
             let permission = await MacPermissions.check()
             Log().info("mac-permissions: " + String(decoding: JSON.encode(permission), as: UTF8.self))
             let device = try await MacWindowDevice(options: options)
@@ -101,6 +106,18 @@ case .permissions:
         finish(report.ok ? 0 : 1)
     }
     dispatchMain()
+
+case .request:
+    // Asked as the helper itself, so macOS's prompts name PhoneSimulator Helper, not the terminal or agent.
+    if Disclaim.needed(ProcessInfo.processInfo.environment), let status = Disclaimed.run() {
+        exit(status)
+    }
+    MacWindowDevice.initialize()
+    let report = MacPermissions.requests.request(MacPermission.allCases)
+    print(String(decoding: JSON.encode(report), as: UTF8.self))
+    // A moment for macOS to put its prompts up before this process is gone.
+    if report.parts.contains(where: \.requested) { Thread.sleep(forTimeInterval: 2) }
+    finish(report.ok ? 0 : 1)
 
 case .selfCheck(let options):
     Task {

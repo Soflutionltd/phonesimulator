@@ -28,7 +28,7 @@ from phonesimulator.platform.errors import DeviceControlError
 from phonesimulator.tools import act, app, device, flow, matrix, record, screenshot, snapshot
 from phonesimulator.tools.context import Tool, ToolContext
 from phonesimulator.tools.login import LoginToolProvider
-from phonesimulator.tools.results import SHUT_DOWN, Result, ToolRefused, text
+from phonesimulator.tools.results import SHUT_DOWN, Result, ToolRefused, permission_first, text
 from phonesimulator.tools.schemas import LOOK_AND_ACT
 
 
@@ -96,7 +96,7 @@ class ToolRegistry:
     async def call(self, name: object, arguments: object, ctx: ToolContext) -> Result:
         """Run one tool call, answering with its result -- or with why not, as an error result -- with any password
         `sim_login` typed masked in it, wherever it came from: a screen, a log, an error."""
-        return self.secrets.result(await self._call(name, arguments, ctx))
+        return self.secrets.result(permission_first(await self._call(name, arguments, ctx)))
 
     async def _call(self, name: object, arguments: object, ctx: ToolContext) -> Result:
         tool = self._tools.get(name) if isinstance(name, str) else None

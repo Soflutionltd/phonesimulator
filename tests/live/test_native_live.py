@@ -20,7 +20,7 @@ import pytest
 from phonesimulator.config.model import SimConfig
 from phonesimulator.connectors.base import Capability
 from phonesimulator.connectors.native.connector import NativeConnector
-from phonesimulator.connectors.native.helper import HelperLauncher
+from phonesimulator.connectors.native.helper import APP, PROGRAM, HelperLauncher, app_executable
 from phonesimulator.testing.contract import check_connector
 from phonesimulator.testing.native import short_run_dir
 
@@ -37,7 +37,9 @@ pytestmark = [
 
 def helper() -> str:
     named = os.environ.get("PHONESIMULATOR_LIVE_HELPER", "")
-    found = [folder / "phonesimulator-helper" for folder in BUILT if (folder / "phonesimulator-helper").is_file()]
+    # The app `make helper-build` makes first, then a program a plain `swift build` left.
+    places = [app_executable(folder / APP) for folder in BUILT] + [folder / PROGRAM for folder in BUILT]
+    found = [path for path in places if path.is_file()]
     if not named and not found:
         pytest.skip("no native helper: run make helper-build, or name one in PHONESIMULATOR_LIVE_HELPER")
     return named or str(found[0])

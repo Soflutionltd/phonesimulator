@@ -8,7 +8,8 @@
 * **A desktop session**: simulators need a logged-in user's graphical session (``Aqua``); over SSH or from a launch
   daemon they may not boot or show.
 * **macOS app permissions**: the helper reports nonprompting Screen Recording and Accessibility preflight checks.
-  Doctor reads that report because permissions belong to the signed helper, not this Python process.
+  Doctor reads that report because permissions belong to the signed helper app, PhoneSimulator Helper, not this
+  Python process.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from phonesimulator.connectors.native.helper import DISPLAY_NAME as HELPER_NAME
 from phonesimulator.doctor.real_devices import _tail_lines, _written
 from phonesimulator.doctor.report import CheckResult
 from phonesimulator.platform.process import Runner
@@ -70,12 +72,14 @@ SIGN_FIRST = "First run `phonesimulator helper sign` once, so the grant is kept 
 
 def check_permission(name: str, log_dir: Path | None, helper: Path | None = None, *, kept: bool = True) -> CheckResult:
     """Read the helper's last report, without starting it or asking macOS for a permission. `helper` is the installed
-    helper's path -- the one to allow -- and `kept` whether it is signed so a grant survives an upgrade."""
+    helper's app -- the one to allow -- and `kept` whether it is signed so a grant survives an upgrade."""
     pane = name.title() if name != "screen recording" else "Screen Recording"
     allow = (
-        ("" if kept else SIGN_FIRST) + f"Allow {helper} in System Settings > Privacy & Security > {pane}."
+        ("" if kept else SIGN_FIRST)
+        + f"Run `phonesimulator helper request`, or allow {HELPER_NAME} ({helper}) in System Settings > Privacy & "
+        f"Security > {pane}."
         if helper is not None
-        else "Grant the helper access in System Settings > Privacy & Security."
+        else f"Allow {HELPER_NAME} in System Settings > Privacy & Security."
     )
     key = name.replace(" ", "_")
     if log_dir is not None:

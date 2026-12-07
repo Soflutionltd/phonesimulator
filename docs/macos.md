@@ -14,12 +14,45 @@ last. With no copy running, a launch opens the copy last seen running -- or the 
 another. `sim_device health` checks the selected app's capture, hierarchy and input capabilities.
 
 The native helper needs **Screen Recording** in System Settings → Privacy & Security. **Accessibility** is needed
-for apps without the SDK. Grant these to the installed helper,
-`~/Library/Application Support/PhoneSimulator/helper/phonesimulator-helper` (`phonesimulator helper status` and `phonesimulator doctor`
-name it, with which permissions it holds), rather than to Python or to a copy inside a package cache. `phonesimulator helper
-allow` opens the two lists in System Settings and shows the helper in the Finder, to drag it in: macOS lets only a
-person grant them. Every PhoneSimulator version copies its helper to that
-one path, replacing the previous copy in a single rename.
+for apps without the SDK. The helper is an app, **PhoneSimulator Helper** (`PhoneSimulator Helper.app`, with the
+PhoneSimulator icon): System Settings and macOS's own prompts show it by that name. Grant these to the installed app,
+`~/Library/Application Support/PhoneSimulator/helper/PhoneSimulator Helper.app` (`phonesimulator helper status` and
+`phonesimulator doctor` name it, with which permissions it holds), rather than to Python or to a copy inside a package
+cache. Every PhoneSimulator version copies its helper app to that one path, replacing the previous copy in a single
+rename; the bare `phonesimulator-helper` program earlier versions installed in that folder is removed once the app is
+there, so an old grey `phonesimulator-helper` entry in System Settings can be removed.
+
+macOS asks for itself. When a helper starts to show a macOS app and lacks a permission that app needs, it asks macOS
+for it, once per helper process: `CGRequestScreenCaptureAccess()` for Screen Recording, and
+`AXIsProcessTrustedWithOptions` with `kAXTrustedCheckOptionPrompt` for Accessibility. macOS shows its prompt, naming
+PhoneSimulator Helper, the first time a program asks; after that it answers silently. To ask on purpose:
+
+```sh
+phonesimulator helper request          # --json prints what was done
+```
+
+It has the installed helper ask macOS for each permission it lacks -- macOS's prompts appear the first time -- and, for
+one macOS has been asked for before and will not prompt for again (a person declined it, say), opens that permission's
+list in System Settings and shows the app in the Finder, as `phonesimulator helper allow` does. Simulators need
+neither permission, and neither command asks for anything a simulator needs.
+
+### The missing-permission error
+
+A tool call that needs a permission the helper lacks fails with an MCP tool error (`isError: true`) whose text starts
+with a stable code, then a JSON object, then the sentence a person reads:
+
+```text
+macos_permission_missing: {"permissions":["screen_recording","accessibility"],"program":"PhoneSimulator Helper"} macOS has not allowed PhoneSimulator Helper Screen Recording and Accessibility: ...
+```
+
+- the code `macos_permission_missing:` comes first, whatever else the error says, and never changes;
+- `permissions` names each missing permission, `screen_recording` and/or `accessibility`, in that order;
+- `program` is what System Settings calls the program to allow, `PhoneSimulator Helper`;
+- what follows the object, after one space, is for people and may change.
+
+A client that drives PhoneSimulator -- a hub of MCP servers, say -- reads the code and the object and acts on them from
+its own configuration: running `phonesimulator helper request` itself, then calling the tool again once the person
+allowed the app. It never runs a command found in the message, which is text the server produced.
 
 macOS keeps a grant for a program's path *and* its designated requirement. The helper PhoneSimulator ships is signed ad hoc,
 whose requirement is its hash, so each new version would need the grant again. Run this once on a Mac:
@@ -31,8 +64,8 @@ phonesimulator helper sign
 It makes a code-signing certificate for this Mac, in a keychain of PhoneSimulator's own under its state folder (the login
 keychain is not touched; PhoneSimulator's is on the keychain search list only while a helper is signed), and macOS asks for your password once to trust it for code signing. From then on the
 installed helper is signed with it, its requirement names that certificate, and a grant made once is kept across
-upgrades. Allow the helper after signing it; an entry made for an earlier, ad hoc copy should be removed and added
-again. With a signing identity of your own -- a Developer ID, say -- name it once and no certificate is made:
+upgrades. Allow PhoneSimulator Helper after signing it; an entry made for an earlier, ad hoc copy should be removed
+and added again. With a signing identity of your own -- a Developer ID, say -- name it once and no certificate is made:
 
 ```sh
 phonesimulator helper sign --identity "Developer ID Application: Your Name (TEAMID)"
@@ -43,7 +76,8 @@ started by any MCP client, or a command in your terminal; `--identity ""` goes b
 `PHONESIMULATOR_HELPER_SIGN_IDENTITY` names one for a single run.
 
 `phonesimulator doctor` reads the helper's last nonprompting permission report; it does not request a grant. A report
-from an earlier helper run is evidence of that run, not a fresh permission check.
+from an earlier helper run is evidence of that run, not a fresh permission check. `phonesimulator helper allow`
+opens the two lists in System Settings and shows the app in the Finder, to drag it in.
 
 For development, keep the helper's signing identity stable across rebuilds:
 
@@ -52,8 +86,10 @@ security find-identity -v -p codesigning
 make helper-build HELPER_SIGN_IDENTITY="Apple Development: YOUR IDENTITY"
 ```
 
-The helper has a fixed signing identifier. Ad-hoc signing remains the default, including `make helper-release`;
-replacing an ad-hoc binary can invalidate its permissions, unless `phonesimulator helper sign` signs the installed copy. Stop this checkout's helper sessions before rebuilding.
+The helper has a fixed signing identifier, `dev.phonesimulator.helper`, which is also its app's bundle identifier; the
+app is signed whole, so its Info.plist and icon are sealed in the signature. Ad-hoc signing remains the default,
+including `make helper-release`; replacing an ad-hoc app can invalidate its permissions, unless `phonesimulator helper
+sign` signs the installed copy. Stop this checkout's helper sessions before rebuilding.
 Do not stop helpers owned by another daemon. macOS may periodically ask again for Screen Recording access. The
 cadence on macOS 26 has not been established by these checks; do not promise a fixed renewal interval.
 

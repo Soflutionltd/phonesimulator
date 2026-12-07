@@ -2,9 +2,9 @@
 """Fail when a wheel does not carry the native helper the way PhoneSimulator looks for it.
 
 Every wheel carries the helper's Swift package at ``phonesimulator/_helper_src``, so ``phonesimulator helper build``
-works from any install. A release wheel (``--helper``) also carries the helper itself at
-``phonesimulator/_bin/phonesimulator-helper``: executable, a universal Mach-O for both Mac architectures, and tagged for
-macOS. Standard library only.
+works from any install. A release wheel (``--helper``) also carries the helper itself, as its signed app at
+``phonesimulator/_bin/PhoneSimulator Helper.app``: its Info.plist and icon, and its executable, a universal Mach-O for
+both Mac architectures; the wheel is tagged for macOS. Standard library only.
 
     uv run python scripts/check_wheel.py --helper dist/python/phonesimulator-3.0.0-py3-none-macosx_14_0_universal2.whl
 """
@@ -17,13 +17,20 @@ import sys
 import zipfile
 from pathlib import Path
 
-from hatch_build import BINARY_TARGET, MAC_TAG, SOURCES_TARGET
+from hatch_build import APP_TARGET, BINARY_TARGET, MAC_TAG, SOURCES_TARGET
 
 SOURCES = (
     f"{SOURCES_TARGET}/Package.swift",
     f"{SOURCES_TARGET}/Sources/phonesimulator-helper/main.swift",
-    # The Info.plist the helper is linked with, without which it does not build.
+    # The Info.plist the helper is linked with, without which it does not build, and its app's icon.
     f"{SOURCES_TARGET}/Support/Info.plist",
+    f"{SOURCES_TARGET}/Support/AppIcon.icns",
+)
+#: What the helper's app holds besides its executable: what macOS shows it by, and the signature sealing them.
+APP_FILES = (
+    f"{APP_TARGET}/Contents/Info.plist",
+    f"{APP_TARGET}/Contents/Resources/AppIcon.icns",
+    f"{APP_TARGET}/Contents/_CodeSignature/CodeResources",
 )
 #: The first bytes of a universal ("fat") Mach-O, which holds a binary for more than one architecture.
 UNIVERSAL_MAGIC = bytes.fromhex("cafebabe")
@@ -51,6 +58,7 @@ def problems(path: Path, *, helper: bool) -> list[str]:
             return found
         if BINARY_TARGET not in names:
             return [*found, f"{path.name}: carries no helper at {BINARY_TARGET}"]
+        found += [f"{path.name}: the helper's app is missing {name}" for name in APP_FILES if name not in names]
         info = wheel.getinfo(BINARY_TARGET)
         if not (info.external_attr >> 16) & stat.S_IXUSR:
             found.append(f"{path.name}: {BINARY_TARGET} is not executable")

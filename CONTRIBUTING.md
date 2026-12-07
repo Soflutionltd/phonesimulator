@@ -75,11 +75,11 @@ When testing macOS permissions over helper rebuilds, sign the local helper with 
 ```sh
 security find-identity -v -p codesigning
 make helper-build HELPER_SIGN_IDENTITY="Apple Development: Your Name (IDENTITY)"
-helper/.build/universal/phonesimulator-helper permissions
+"helper/.build/universal/PhoneSimulator Helper.app/Contents/MacOS/phonesimulator-helper" permissions
 ```
 
-The identifier stays `dev.phonesimulator.helper`. Keep the same identity and path for subsequent builds; grant Screen
-Recording and Accessibility to that helper in System Settings. The permission check never requests a grant: it
+The identifier stays `dev.phonesimulator.helper`, the app's bundle identifier too. Keep the same identity and path
+for subsequent builds; grant Screen Recording and Accessibility to that app in System Settings. The permission check never requests a grant: it
 checks Accessibility and, only when Screen Recording is already allowed, lists windows through ScreenCaptureKit.
 `make helper-release` always signs ad hoc, even when a development identity is set.
 

@@ -13,11 +13,13 @@ import pytest
 
 import hatch_build
 from hatch_build import (
-    BINARY_ENV,
-    BINARY_TARGET,
+    APP,
+    APP_ENV,
+    APP_TARGET,
     MAC_TAG,
+    PROGRAM,
     SOURCES_TARGET,
-    HelperBinaryMissing,
+    HelperAppMissing,
     WheelHelper,
     apply,
     wheel_helper,
@@ -53,23 +55,39 @@ def test_a_wheel_carries_the_helper_package(tmp_path: Path) -> None:
 
 
 def test_what_is_not_there_is_left_out(tmp_path: Path) -> None:
-    assert wheel_helper(tmp_path, {BINARY_ENV: "  "}) == WheelHelper({})
+    assert wheel_helper(tmp_path, {APP_ENV: "  "}) == WheelHelper({})
 
 
-def test_a_release_wheel_carries_the_built_helper_and_is_tagged_for_macos(tmp_path: Path) -> None:
+def app(folder: Path, mode: int = 0o755, name: str = APP) -> Path:
+    """A helper app in `folder`, its executable with `mode`."""
+    made = folder / name
+    (made / "Contents" / "MacOS").mkdir(parents=True)
+    executable(made / "Contents" / "MacOS" / PROGRAM, mode)
+    return made
+
+
+def test_a_release_wheel_carries_the_built_helper_app_and_is_tagged_for_macos(tmp_path: Path) -> None:
     root = repository(tmp_path / "repo")
-    binary = executable(tmp_path / "phonesimulator-helper")
-    helper = wheel_helper(root, {BINARY_ENV: str(binary)})
-    assert helper.force_include[str(binary)] == BINARY_TARGET
-    assert len(helper.force_include) == 5, "its package, sources, support files and tests, and itself"
+    bundle = app(tmp_path)
+    helper = wheel_helper(root, {APP_ENV: str(bundle)})
+    assert helper.force_include[str(bundle)] == APP_TARGET == "phonesimulator/_bin/PhoneSimulator Helper.app"
+    assert len(helper.force_include) == 5, "its package, sources, support files and tests, and the app"
     assert helper.tag == MAC_TAG
 
 
-@pytest.mark.parametrize("make", [lambda path: path, lambda path: executable(path, 0o644)])
-def test_a_helper_that_is_not_an_executable_file_fails_the_build(tmp_path: Path, make: Any) -> None:
-    binary = make(tmp_path / "phonesimulator-helper")
-    with pytest.raises(HelperBinaryMissing, match="not an executable helper"):
-        wheel_helper(tmp_path, {BINARY_ENV: str(binary)})
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda folder: folder / APP,
+        lambda folder: app(folder, 0o644),
+        lambda folder: app(folder, name="Other.app"),
+        lambda folder: executable(folder / PROGRAM),
+    ],
+)
+def test_what_is_not_the_helper_app_with_its_executable_fails_the_build(tmp_path: Path, make: Any) -> None:
+    named = make(tmp_path)
+    with pytest.raises(HelperAppMissing, match=r"not PhoneSimulator Helper\.app with an executable helper inside"):
+        wheel_helper(tmp_path, {APP_ENV: str(named)})
 
 
 def test_apply_adds_to_what_hatchling_already_includes() -> None:
@@ -116,7 +134,7 @@ def with_hatchling(monkeypatch: pytest.MonkeyPatch) -> types.ModuleType:
 def test_the_hook_adds_the_helper_to_a_wheel(
     with_hatchling: types.ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv(BINARY_ENV, raising=False)
+    monkeypatch.delenv(APP_ENV, raising=False)
     root = repository(tmp_path)
     build_data: dict[str, Any] = {}
     with_hatchling.HelperBuildHook(str(root), "wheel").initialize("1.0.0", build_data)
