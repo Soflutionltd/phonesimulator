@@ -30,7 +30,7 @@ let package = Package(
             dependencies: ["HelperCore", "HelperPlatform"],
             swiftSettings: [.swiftLanguageMode(.v5)],
             // The Info.plist macOS reads to ask for the Camera, which reading a cabled device's screen needs, embedded
-            // in the program itself. The same file is the Info.plist of the PhoneSimulator Helper.app bundle the
+            // in the program itself. The same file is the Info.plist of the PhoneSimulator.app bundle the
             // program is installed in (`make helper-build`, `phonesimulator helper build`), beside Support/AppIcon.icns.
             linkerSettings: [
                 .unsafeFlags([

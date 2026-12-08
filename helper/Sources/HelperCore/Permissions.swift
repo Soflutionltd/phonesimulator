@@ -25,11 +25,11 @@ public enum MacPermission: String, CaseIterable, Equatable, Sendable {
 /// The text starts with a stable code and a JSON object naming the missing permissions and the program to allow,
 /// then the sentence a person reads:
 ///
-///     macos_permission_missing: {"permissions":["screen_recording"],"program":"PhoneSimulator Helper"} PhoneSimulator ...
+///     macos_permission_missing: {"permissions":["screen_recording"],"program":"PhoneSimulator"} PhoneSimulator ...
 public enum MacPermissionMissing {
     public static let code = "macos_permission_missing"
     /// The name macOS shows for the helper, in System Settings and in its own prompts.
-    public static let program = "PhoneSimulator Helper"
+    public static let program = "PhoneSimulator"
 
     public static func message(_ missing: [MacPermission]) -> String {
         let ordered = MacPermission.allCases.filter(missing.contains)

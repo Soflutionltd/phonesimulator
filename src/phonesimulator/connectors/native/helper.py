@@ -6,7 +6,7 @@ element tree through Apple's frameworks. It lives the life every helper does (`c
 process group, the scope's Xcode, a unix socket and pid file in the host's run folder, ready when it answers, and a
 helper a crashed host left running ended the next time that host starts. What is the native helper's own is here:
 
-* **an app**, ``PhoneSimulator Helper.app`` (`APP`), whose executable is `PROGRAM`: macOS shows a program in an app
+* **an app**, ``PhoneSimulator.app`` (`APP`), whose executable is `PROGRAM`: macOS shows a program in an app
   bundle by its name and icon -- in System Settings > Privacy & Security and in its own permission prompts -- where a
   bare program is a grey line named after its file;
 * **found** where it is (`find_helper`): the configured path, else the installed copy (`install_helper`), else the copy
@@ -52,7 +52,7 @@ from phonesimulator.storage.private import ensure_private_dir, write_atomic
 
 PROGRAM = "phonesimulator-helper"
 #: What macOS calls the helper: in System Settings, in its permission prompts, in the Finder.
-DISPLAY_NAME = "PhoneSimulator Helper"
+DISPLAY_NAME = "PhoneSimulator"
 #: The app bundle the helper is shipped, built and installed as; its executable is `PROGRAM`.
 APP = f"{DISPLAY_NAME}.app"
 #: What the app bundle holds besides its executable, from the helper's ``Support`` folder.
@@ -358,7 +358,7 @@ class PermissionRequest:
 
 
 async def request_permissions(binary: str, run: Runner = process.run) -> tuple[PermissionRequest, ...] | None:
-    """Have a helper ask macOS for the permissions it lacks -- macOS's own prompts, naming PhoneSimulator Helper -- and
+    """Have a helper ask macOS for the permissions it lacks -- macOS's own prompts, naming PhoneSimulator -- and
     say what it did for each; None when it cannot be run or says nothing readable. It exits 1 while one is missing, and
     says which all the same."""
     _, out = await run((binary, "request"))

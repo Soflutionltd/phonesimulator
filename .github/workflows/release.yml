@@ -33,7 +33,7 @@ jobs:
       - name: The native helper, for both Mac architectures
         run: make helper-release
       - name: Python sdist and wheel
-        run: PHONESIMULATOR_HELPER_APP="$PWD/dist/helper/PhoneSimulator Helper.app" uv build --out-dir dist/python
+        run: PHONESIMULATOR_HELPER_APP="$PWD/dist/helper/PhoneSimulator.app" uv build --out-dir dist/python
       - name: The wheel carries the helper
         run: uv run --no-project python scripts/check_wheel.py --helper dist/python/*.whl
       - name: Viewer package

@@ -58,7 +58,7 @@ enum CameraPermission {
         }
         guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
             throw HelperFailure(
-                "macOS has not let PhoneSimulator Helper use the Camera, which reading a cabled device's screen needs: allow it in "
+                "macOS has not let PhoneSimulator use the Camera, which reading a cabled device's screen needs: allow it in "
                     + "System Settings > Privacy & Security > Camera",
                 status: 403
             )

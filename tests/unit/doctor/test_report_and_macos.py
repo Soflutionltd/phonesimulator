@@ -86,13 +86,13 @@ def test_permissions_are_only_read_from_well_formed_helper_reports(tmp_path) -> 
 def test_a_refused_permission_names_the_one_installed_helper_to_allow(tmp_path) -> None:
     from phonesimulator.doctor.macos import SIGN_FIRST, check_permission
 
-    installed = tmp_path / "state" / "helper" / "PhoneSimulator Helper.app"
+    installed = tmp_path / "state" / "helper" / "PhoneSimulator.app"
     (tmp_path / "native-app.log").write_text(
         'mac-permissions: {"parts":[{"name":"screen_recording","ok":false},{"name":"accessibility","ok":false}]}\n'
     )
     screen = check_permission("screen recording", tmp_path, installed)
     assert screen.fix == (
-        f"Run `phonesimulator helper request`, or allow PhoneSimulator Helper ({installed}) in System Settings > "
+        f"Run `phonesimulator helper request`, or allow PhoneSimulator ({installed}) in System Settings > "
         "Privacy & Security > Screen Recording."
     )
     unsigned = check_accessibility(tmp_path, installed, kept=False)

@@ -63,7 +63,7 @@ Requirements:
   [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
 - **What gets installed.** One Python package from [PyPI](https://pypi.org/project/phonesimulator/) with seven
   direct dependencies (FastAPI, uvicorn, grpclib, protobuf, tomlkit, Pillow, and tomli on Python 3.10). The macOS
-  wheel carries a native helper, the app `PhoneSimulator Helper.app` (its program `phonesimulator-helper`), built for
+  wheel carries a native helper, the app `PhoneSimulator.app` (its program `phonesimulator-helper`), built for
   arm64 and x86_64. The helper is signed ad hoc.
   It is not signed with a Developer ID and it is not notarized. The wheel is published from GitHub Actions with
   PyPI Trusted Publishing and carries a provenance attestation.
@@ -102,7 +102,7 @@ Requirements:
   - **macOS app targets are on by default** (`mac.apps.enabled`). An agent can choose any running app that has a
     Dock icon, and quit and relaunch it with launch arguments of its choice. Reading the app's window and clicking
     or typing in it also need the Screen Recording and Accessibility permissions, which only you can grant to the
-    helper, shown as PhoneSimulator Helper: macOS prompts for them the first time (`phonesimulator helper request`
+    helper, shown as PhoneSimulator: macOS prompts for them the first time (`phonesimulator helper request`
     asks again, [macOS apps](docs/macos.md)). If you do not need macOS apps, turn them off: `phonesimulator config set mac.apps.enabled false`.
   - A real iPhone is usually someone's own phone. An agent can switch to a cabled device while
     `real_devices.agents_choose` is on (the default).
@@ -382,7 +382,7 @@ Then, by hand:
   Mac)" and delete the certificate, which removes its trust setting;
 - delete the simulators named `PhoneSimulator · …` in Xcode's device list, if you do not want them;
 - delete `~/Movies/PhoneSimulator` if you do not want the recordings;
-- remove PhoneSimulator Helper (and `phonesimulator-helper`, from earlier versions) from System Settings, Privacy &
+- remove PhoneSimulator (and `phonesimulator-helper`, from earlier versions) from System Settings, Privacy &
   Security, Accessibility, Screen Recording and Camera, if you allowed it there;
 - delete the symbolic links `~/Library/Application Support/Simtrail`, `~/Library/Logs/Simtrail` and `~/.simtrail`,
   if you came from Simtrail.

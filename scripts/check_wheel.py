@@ -3,7 +3,7 @@
 
 Every wheel carries the helper's Swift package at ``phonesimulator/_helper_src``, so ``phonesimulator helper build``
 works from any install. A release wheel (``--helper``) also carries the helper itself, as its signed app at
-``phonesimulator/_bin/PhoneSimulator Helper.app``: its Info.plist and icon, and its executable, a universal Mach-O for
+``phonesimulator/_bin/PhoneSimulator.app``: its Info.plist and icon, and its executable, a universal Mach-O for
 both Mac architectures; the wheel is tagged for macOS. Standard library only.
 
     uv run python scripts/check_wheel.py --helper dist/python/phonesimulator-3.0.0-py3-none-macosx_14_0_universal2.whl

@@ -14,9 +14,9 @@ last. With no copy running, a launch opens the copy last seen running -- or the 
 another. `sim_device health` checks the selected app's capture, hierarchy and input capabilities.
 
 The native helper needs **Screen Recording** in System Settings → Privacy & Security. **Accessibility** is needed
-for apps without the SDK. The helper is an app, **PhoneSimulator Helper** (`PhoneSimulator Helper.app`, with the
+for apps without the SDK. The helper is an app, **PhoneSimulator** (`PhoneSimulator.app`, with the
 PhoneSimulator icon): System Settings and macOS's own prompts show it by that name. Grant these to the installed app,
-`~/Library/Application Support/PhoneSimulator/helper/PhoneSimulator Helper.app` (`phonesimulator helper status` and
+`~/Library/Application Support/PhoneSimulator/helper/PhoneSimulator.app` (`phonesimulator helper status` and
 `phonesimulator doctor` name it, with which permissions it holds), rather than to Python or to a copy inside a package
 cache. Every PhoneSimulator version copies its helper app to that one path, replacing the previous copy in a single
 rename; the bare `phonesimulator-helper` program earlier versions installed in that folder is removed once the app is
@@ -25,7 +25,7 @@ there, so an old grey `phonesimulator-helper` entry in System Settings can be re
 macOS asks for itself. When a helper starts to show a macOS app and lacks a permission that app needs, it asks macOS
 for it, once per helper process: `CGRequestScreenCaptureAccess()` for Screen Recording, and
 `AXIsProcessTrustedWithOptions` with `kAXTrustedCheckOptionPrompt` for Accessibility. macOS shows its prompt, naming
-PhoneSimulator Helper, the first time a program asks; after that it answers silently. To ask on purpose:
+PhoneSimulator, the first time a program asks; after that it answers silently. To ask on purpose:
 
 ```sh
 phonesimulator helper request          # --json prints what was done
@@ -42,12 +42,12 @@ A tool call that needs a permission the helper lacks fails with an MCP tool erro
 with a stable code, then a JSON object, then the sentence a person reads:
 
 ```text
-macos_permission_missing: {"permissions":["screen_recording","accessibility"],"program":"PhoneSimulator Helper"} macOS has not allowed PhoneSimulator Helper Screen Recording and Accessibility: ...
+macos_permission_missing: {"permissions":["screen_recording","accessibility"],"program":"PhoneSimulator"} macOS has not allowed PhoneSimulator Screen Recording and Accessibility: ...
 ```
 
 - the code `macos_permission_missing:` comes first, whatever else the error says, and never changes;
 - `permissions` names each missing permission, `screen_recording` and/or `accessibility`, in that order;
-- `program` is what System Settings calls the program to allow, `PhoneSimulator Helper`;
+- `program` is what System Settings calls the program to allow, `PhoneSimulator`;
 - what follows the object, after one space, is for people and may change.
 
 A client that drives PhoneSimulator -- a hub of MCP servers, say -- reads the code and the object and acts on them from
@@ -64,7 +64,7 @@ phonesimulator helper sign
 It makes a code-signing certificate for this Mac, in a keychain of PhoneSimulator's own under its state folder (the login
 keychain is not touched; PhoneSimulator's is on the keychain search list only while a helper is signed), and macOS asks for your password once to trust it for code signing. From then on the
 installed helper is signed with it, its requirement names that certificate, and a grant made once is kept across
-upgrades. Allow PhoneSimulator Helper after signing it; an entry made for an earlier, ad hoc copy should be removed
+upgrades. Allow PhoneSimulator after signing it; an entry made for an earlier, ad hoc copy should be removed
 and added again. With a signing identity of your own -- a Developer ID, say -- name it once and no certificate is made:
 
 ```sh

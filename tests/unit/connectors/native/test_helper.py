@@ -361,7 +361,7 @@ def _app(folder: Path, body: str) -> Path:
 
 def test_the_helper_is_an_app_whose_executable_is_found_inside_it(tmp_path: Path) -> None:
     app = tmp_path / APP
-    assert APP == "PhoneSimulator Helper.app" and DISPLAY_NAME == "PhoneSimulator Helper"
+    assert APP == "PhoneSimulator.app" and DISPLAY_NAME == "PhoneSimulator"
     assert app_executable(app) == app / "Contents" / "MacOS" / PROGRAM
     assert app_of(app_executable(app)) == app
     assert installed_helper(tmp_path) == app_executable(app)

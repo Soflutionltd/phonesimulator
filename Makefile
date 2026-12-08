@@ -13,7 +13,7 @@ HELPER_UNIVERSAL := $(HELPER)/.build/universal
 HELPER_BINARY := $(HELPER_UNIVERSAL)/phonesimulator-helper
 # The helper is an app, so macOS shows it by its name and icon in System Settings and in its permission prompts. Its
 # name has a space: these paths are only ever used quoted in recipes, never as make targets.
-HELPER_APP_NAME := PhoneSimulator Helper.app
+HELPER_APP_NAME := PhoneSimulator.app
 HELPER_RELEASE := $(HELPER_UNIVERSAL)/$(HELPER_APP_NAME)
 # A development identity preserves local permission grants over rebuilds. Release artifacts stay ad hoc.
 HELPER_SIGN_IDENTITY ?= -
@@ -97,7 +97,7 @@ viewer-bundle: ## Rebuild the viewer, then check the committed page bundle and t
 	cd $(VIEWER) && npm run build
 	uv run --no-project python scripts/check_viewer_bundle.py
 
-helper-build: ## Build the native helper for both Mac architectures as PhoneSimulator Helper.app, signed (ad hoc unless HELPER_SIGN_IDENTITY is set)
+helper-build: ## Build the native helper for both Mac architectures as PhoneSimulator.app, signed (ad hoc unless HELPER_SIGN_IDENTITY is set)
 	mkdir -p $(HELPER_UNIVERSAL)
 	set -e; built=""; for arch in $(HELPER_ARCHS); do \
 		build="swift build --package-path $(HELPER) -c release --triple $$arch-apple-macosx14.0 \

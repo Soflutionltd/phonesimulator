@@ -46,7 +46,7 @@ Dates of 3.9.0 to 3.11.8 are those of the commits that set each version.
 
 ### Changed
 
-- The native helper is an app, PhoneSimulator Helper (`PhoneSimulator Helper.app`, with the PhoneSimulator icon), so
+- The native helper is an app, PhoneSimulator (`PhoneSimulator.app`, with the PhoneSimulator icon), so
   System Settings > Privacy & Security and macOS's prompts show it by that name instead of a grey
   `phonesimulator-helper` line. It is installed at `~/Library/Application Support/PhoneSimulator/helper/PhoneSimulator
   Helper.app`, and the bare program earlier versions installed there is removed: allow the app once again, and remove

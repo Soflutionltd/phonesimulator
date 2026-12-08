@@ -45,8 +45,8 @@ The viewer's page is built into the package, so none of these needs Node.
 
 ## The native helper
 
-PhoneSimulator touches, reads and streams a simulator's screen with its own helper, the app PhoneSimulator Helper
-(`PhoneSimulator Helper.app`, whose program is `phonesimulator-helper`; [Connectors](connectors.md#native)). The wheel on PyPI carries it, built for both Mac architectures, so `uv tool
+PhoneSimulator touches, reads and streams a simulator's screen with its own helper, the app PhoneSimulator
+(`PhoneSimulator.app`, whose program is `phonesimulator-helper`; [Connectors](connectors.md#native)). The wheel on PyPI carries it, built for both Mac architectures, so `uv tool
 install phonesimulator` and `uvx --from phonesimulator==<version>` need nothing more. The helper in the wheel is signed ad
 hoc: it has no Developer ID signature and is not notarized. An install without it (one from
 `git+https://github.com/...`, or a git checkout) builds it once with the Xcode it uses:

@@ -39,11 +39,11 @@ import Testing
         let end = try #require(rest.firstIndex(of: "}"))
         let object = try JSONSerialization.jsonObject(with: Data(rest[...end].utf8)) as? [String: Any]
         #expect(object?["permissions"] as? [String] == ["screen_recording", "accessibility"])
-        #expect(object?["program"] as? String == "PhoneSimulator Helper")
-        #expect(rest[rest.index(after: end)...].hasPrefix(" macOS has not allowed PhoneSimulator Helper Screen Recording and Accessibility"))
+        #expect(object?["program"] as? String == "PhoneSimulator")
+        #expect(rest[rest.index(after: end)...].hasPrefix(" macOS has not allowed PhoneSimulator Screen Recording and Accessibility"))
         let one = MacPermissionMissing.failure([.screenRecording])
         #expect(one.status == 403)
-        #expect(one.message.hasPrefix(#"macos_permission_missing: {"permissions":["screen_recording"],"program":"PhoneSimulator Helper"} "#))
+        #expect(one.message.hasPrefix(#"macos_permission_missing: {"permissions":["screen_recording"],"program":"PhoneSimulator"} "#))
     }
 
     @Test func onlyWhatIsMissingIsAskedForAndOnlyOnceInAProcess() {
