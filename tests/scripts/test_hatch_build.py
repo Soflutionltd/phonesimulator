@@ -70,7 +70,7 @@ def test_a_release_wheel_carries_the_built_helper_app_and_is_tagged_for_macos(tm
     root = repository(tmp_path / "repo")
     bundle = app(tmp_path)
     helper = wheel_helper(root, {APP_ENV: str(bundle)})
-    assert helper.force_include[str(bundle)] == APP_TARGET == "phonesimulator/_bin/PhoneSimulator Helper.app"
+    assert helper.force_include[str(bundle)] == APP_TARGET == "phonesimulator/_bin/PhoneSimulator.app"
     assert len(helper.force_include) == 5, "its package, sources, support files and tests, and the app"
     assert helper.tag == MAC_TAG
 
@@ -86,7 +86,7 @@ def test_a_release_wheel_carries_the_built_helper_app_and_is_tagged_for_macos(tm
 )
 def test_what_is_not_the_helper_app_with_its_executable_fails_the_build(tmp_path: Path, make: Any) -> None:
     named = make(tmp_path)
-    with pytest.raises(HelperAppMissing, match=r"not PhoneSimulator Helper\.app with an executable helper inside"):
+    with pytest.raises(HelperAppMissing, match=r"not PhoneSimulator\.app with an executable helper inside"):
         wheel_helper(tmp_path, {APP_ENV: str(named)})
 
 

@@ -303,7 +303,7 @@ def test_each_path_setting_shows_a_path_of_its_own_kind() -> None:
         setting.path: setting.rule.spec()["example"] for setting in SETTINGS if isinstance(setting.rule, AbsolutePath)
     }
     assert examples == {
-        "connectors.native.helper_path": "/Users/you/Applications/PhoneSimulator Helper.app",
+        "connectors.native.helper_path": "/Users/you/Applications/PhoneSimulator.app",
         "connectors.idb.companion_path": "/opt/homebrew/bin/idb_companion",
         "device.developer_dir": "/Applications/Xcode.app/Contents/Developer",
         "recording.folder": "/Users/you/Movies/PhoneSimulator",

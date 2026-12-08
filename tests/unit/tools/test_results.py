@@ -18,8 +18,8 @@ from phonesimulator.tools.results import PERMISSION_MISSING, Result, ToolRefused
 
 #: What the helper says, word for word (`HelperCore/Permissions.swift`).
 SAID = (
-    'macos_permission_missing: {"permissions":["screen_recording","accessibility"],"program":"PhoneSimulator Helper"} '
-    "macOS has not allowed PhoneSimulator Helper Screen Recording and Accessibility: allow it in System Settings > "
+    'macos_permission_missing: {"permissions":["screen_recording","accessibility"],"program":"PhoneSimulator"} '
+    "macOS has not allowed PhoneSimulator Screen Recording and Accessibility: allow it in System Settings > "
     "Privacy & Security > Screen Recording and Accessibility, or run `phonesimulator helper request`"
 )
 CODE_AND_JSON = SAID.split(" macOS", 1)[0]
@@ -38,8 +38,8 @@ def test_a_permission_error_that_starts_with_its_code_is_left_as_it_is() -> None
     assert permission_first(said) is said
     code, found, sentence = lead(said)
     assert code == PERMISSION_MISSING == "macos_permission_missing"
-    assert found == {"permissions": ["screen_recording", "accessibility"], "program": "PhoneSimulator Helper"}
-    assert sentence.startswith("macOS has not allowed PhoneSimulator Helper")
+    assert found == {"permissions": ["screen_recording", "accessibility"], "program": "PhoneSimulator"}
+    assert sentence.startswith("macOS has not allowed PhoneSimulator")
 
 
 def test_a_permission_error_said_after_other_words_is_put_first_and_keeps_them() -> None:
@@ -47,7 +47,7 @@ def test_a_permission_error_said_after_other_words_is_put_first_and_keeps_them()
     moved = permission_first(text(said, error=True, data={"connector": "mac-app"}))
     assert moved["content"][0]["text"] == (
         f"{CODE_AND_JSON} phonesimulator-helper exited as it started (exit 3): macOS has not allowed PhoneSimulator "
-        "Helper Screen Recording and Accessibility: allow it in System Settings > Privacy & Security > Screen "
+        "Screen Recording and Accessibility: allow it in System Settings > Privacy & Security > Screen "
         "Recording and Accessibility, or run `phonesimulator helper request`; its log is /logs/native-a.log"
     )
     assert moved["structuredContent"] == {"connector": "mac-app", "text": moved["content"][0]["text"]}
@@ -105,5 +105,5 @@ async def test_the_registry_answers_a_missing_permission_with_the_code_first(tmp
     answered = await registry.call("sim_window", {}, ctx)
     assert answered["isError"] is True
     code, found, sentence = lead(answered)
-    assert (code, found["program"]) == (PERMISSION_MISSING, "PhoneSimulator Helper")
-    assert sentence.startswith("the macOS app could not be reached: macOS has not allowed PhoneSimulator Helper")
+    assert (code, found["program"]) == (PERMISSION_MISSING, "PhoneSimulator")
+    assert sentence.startswith("the macOS app could not be reached: macOS has not allowed PhoneSimulator")

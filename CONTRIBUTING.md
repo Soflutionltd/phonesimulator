@@ -75,7 +75,7 @@ When testing macOS permissions over helper rebuilds, sign the local helper with 
 ```sh
 security find-identity -v -p codesigning
 make helper-build HELPER_SIGN_IDENTITY="Apple Development: Your Name (IDENTITY)"
-"helper/.build/universal/PhoneSimulator Helper.app/Contents/MacOS/phonesimulator-helper" permissions
+"helper/.build/universal/PhoneSimulator.app/Contents/MacOS/phonesimulator-helper" permissions
 ```
 
 The identifier stays `dev.phonesimulator.helper`, the app's bundle identifier too. Keep the same identity and path

@@ -8,7 +8,7 @@
 * **A desktop session**: simulators need a logged-in user's graphical session (``Aqua``); over SSH or from a launch
   daemon they may not boot or show.
 * **macOS app permissions**: the helper reports nonprompting Screen Recording and Accessibility preflight checks.
-  Doctor reads that report because permissions belong to the signed helper app, PhoneSimulator Helper, not this
+  Doctor reads that report because permissions belong to the signed helper app, PhoneSimulator, not this
   Python process.
 """
 

@@ -7,7 +7,7 @@
   folder, where the native connector finds it. A release's wheel ships a built helper, so this is for a source
   checkout, an sdist, or a helper built again after Xcode changed;
 * ``sign``, ``allow`` and ``request`` see to the macOS permissions the installed helper -- the app PhoneSimulator
-  Helper -- needs to drive macOS apps: ``request`` has it ask macOS for them, which shows macOS's own prompts the
+  -- needs to drive macOS apps: ``request`` has it ask macOS for them, which shows macOS's own prompts the
   first time, and opens System Settings where macOS will not prompt again; ``allow`` opens System Settings and shows
   the app in the Finder.
 """

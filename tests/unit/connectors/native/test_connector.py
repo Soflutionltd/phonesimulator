@@ -220,7 +220,7 @@ def test_a_helper_is_looked_for_in_the_wheel_and_then_where_it_is_built(
     built.parent.mkdir(parents=True)
     built.write_text("#!/bin/sh\n")
     built.chmod(0o755)
-    installed = tmp_path / "helper" / "PhoneSimulator Helper.app" / "Contents" / "MacOS" / "phonesimulator-helper"
+    installed = tmp_path / "helper" / "PhoneSimulator.app" / "Contents" / "MacOS" / "phonesimulator-helper"
     assert tuple(default_candidates()) == (installed, PACKAGED, built) and installed.read_text() == "#!/bin/sh\n"
 
 

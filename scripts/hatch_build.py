@@ -2,8 +2,8 @@
 """The wheel's build hook: the native helper's Swift package, and the helper itself when a release built one.
 
 Every wheel carries the helper's sources at ``phonesimulator/_helper_src``, so ``phonesimulator helper build`` works
-from any install. A release sets `APP_ENV` to the helper's app it built and signed -- ``PhoneSimulator Helper.app``,
-the universal helper inside -- and the wheel then also carries it at ``phonesimulator/_bin/PhoneSimulator Helper.app``
+from any install. A release sets `APP_ENV` to the helper's app it built and signed -- ``PhoneSimulator.app``,
+the universal helper inside -- and the wheel then also carries it at ``phonesimulator/_bin/PhoneSimulator.app``
 and, holding a Mac binary, is tagged for macOS rather than any platform. A wheel built without it is the pure one, which
 falls back to building the helper on first use.
 
@@ -19,7 +19,7 @@ from typing import Any, NamedTuple
 
 APP_ENV = "PHONESIMULATOR_HELPER_APP"
 PROGRAM = "phonesimulator-helper"
-APP = "PhoneSimulator Helper.app"
+APP = "PhoneSimulator.app"
 HELPER = "helper"
 SOURCES = ("Package.swift", "Sources", "Support", "Tests")
 SOURCES_TARGET = "phonesimulator/_helper_src"

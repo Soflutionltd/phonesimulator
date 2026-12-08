@@ -108,7 +108,7 @@ case .permissions:
     dispatchMain()
 
 case .request:
-    // Asked as the helper itself, so macOS's prompts name PhoneSimulator Helper, not the terminal or agent.
+    // Asked as the helper itself, so macOS's prompts name PhoneSimulator, not the terminal or agent.
     if Disclaim.needed(ProcessInfo.processInfo.environment), let status = Disclaimed.run() {
         exit(status)
     }

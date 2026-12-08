@@ -52,7 +52,7 @@ See [macOS apps](macos.md) for setup, permissions, the three app types and actio
 
 ### native
 
-PhoneSimulator's own helper, `phonesimulator-helper` in the app PhoneSimulator Helper, drives a device without
+PhoneSimulator's own helper, `phonesimulator-helper` in the app PhoneSimulator, drives a device without
 idb_companion. It is a small Swift program that
 reaches the simulator through the Mac's CoreSimulator and Xcode's SimulatorKit, as Simulator.app does: it reads the
 device's screen straight from its framebuffer, encodes H.264 with VideoToolbox's low-latency encoder only when the

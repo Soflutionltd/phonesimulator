@@ -61,7 +61,7 @@ def test_a_helper_app_without_its_info_icon_or_signature(tmp_path: Path) -> None
     assert problems(wheel(tmp_path / "w.whl", app_files=APP_FILES[1:]), helper=True) == [
         f"w.whl: the helper's app is missing {APP_FILES[0]}"
     ]
-    assert APP_FILES[0] == "phonesimulator/_bin/PhoneSimulator Helper.app/Contents/Info.plist"
+    assert APP_FILES[0] == "phonesimulator/_bin/PhoneSimulator.app/Contents/Info.plist"
 
 
 def test_a_helper_that_cannot_run_on_both_architectures_or_at_all(tmp_path: Path) -> None:

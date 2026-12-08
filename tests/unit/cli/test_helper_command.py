@@ -108,7 +108,7 @@ def test_status_names_the_installed_helper_and_its_version_as_text_or_json(tmp_p
     assert here("helper", "status", "--json") == 1
     status = json.loads(here.said())
     assert status["installed"] == str(here.installed) and status["path"] == str(here.installed)
-    assert status["app"] == str(here.app) and here.app.name == "PhoneSimulator Helper.app"
+    assert status["app"] == str(here.app) and here.app.name == "PhoneSimulator.app"
     assert status["version"] == "0.9.0" and status["usable"] is False and status["core_simulator"] is None
     assert "is version 0.9.0 (wire 1)" in status["reason"] and status["sources"] is None
 
@@ -150,7 +150,7 @@ def test_build_builds_with_the_scopes_xcode_and_puts_the_helper_where_it_is_foun
     assert here("helper", "build") == 0
     assert here.built.is_file() and here.built.stat().st_mode & 0o111
     app = here.built.parents[2]
-    assert app.name == "PhoneSimulator Helper.app" and (app / "Contents" / "Info.plist").read_text() == "<plist/>"
+    assert app.name == "PhoneSimulator.app" and (app / "Contents" / "Info.plist").read_text() == "<plist/>"
     assert (app / "Contents" / "Resources" / "AppIcon.icns").is_file()
     assert here.xcrun.calls[0].developer_dir == XCODE_27
     assert f"from {tmp_path / 'helper'} with {XCODE_27}" in here.said()
@@ -164,7 +164,7 @@ def test_build_builds_with_the_scopes_xcode_and_puts_the_helper_where_it_is_foun
         ("empty", "the build finished without a phonesimulator-helper"),
         ("old", "says version 0.9.0 (wire 1)"),
         ("silent", "says nothing readable"),
-        ("no icon", "could not be put in PhoneSimulator Helper.app"),
+        ("no icon", "could not be put in PhoneSimulator.app"),
     ],
 )
 def test_build_that_does_not_give_a_usable_helper_says_why(tmp_path: Path, setup: str, complaint: str) -> None:
@@ -218,7 +218,7 @@ def test_sign_makes_this_macs_certificate_once_and_installs_the_helper_signed_wi
     executable(here.built)
     assert here("helper", "sign") == 0
     assert f"installed {here.app}, signed with it" in here.said()
-    assert "Allow PhoneSimulator Helper once" in here.said()
+    assert "Allow PhoneSimulator once" in here.said()
     assert here.installed.read_text().endswith("# signed\n")
     here.versions[str(here.installed)] = (0, THIS)
     here("helper", "status")
@@ -262,7 +262,7 @@ def test_status_says_which_permissions_the_helper_holds_and_where_to_allow_the_o
     here.permissions[str(here.installed)] = permissions(True, False)
     assert here("helper", "status") == 0
     assert (
-        "permissions: Accessibility allowed, Screen Recording not allowed -- allow PhoneSimulator Helper in System "
+        "permissions: Accessibility allowed, Screen Recording not allowed -- allow PhoneSimulator in System "
         "Settings > Privacy & Security > Screen Recording (`phonesimulator helper request` asks)"
     ) in here.said()
     here.out.truncate(0)
@@ -298,7 +298,7 @@ def test_allow_opens_the_panes_of_the_permissions_missing_and_shows_the_helper(t
         ("-R", str(here.app)),
     ]
     assert "opened Privacy & Security > Accessibility and Screen Recording" in here.said()
-    assert "drag PhoneSimulator Helper into each list" in here.said()
+    assert "drag PhoneSimulator into each list" in here.said()
     here.opened.clear()
     here.permissions[str(here.installed)] = permissions(True, True)
     assert here("helper", "allow") == 0 and here.opened == []
@@ -336,7 +336,7 @@ def test_request_lets_macos_prompt_the_first_time_and_opens_system_settings_afte
     )
     assert here("helper", "request") == 0
     assert here.opened == [], "macOS prompts for both: nothing else is opened"
-    assert "macOS asks to allow PhoneSimulator Helper Screen Recording and Accessibility" in here.said()
+    assert "macOS asks to allow PhoneSimulator Screen Recording and Accessibility" in here.said()
     here.out.truncate(0)
     here.out.seek(0)
     here.requests[str(here.installed)] = requested(
@@ -348,7 +348,7 @@ def test_request_lets_macos_prompt_the_first_time_and_opens_system_settings_afte
         ("-R", str(here.app)),
     ], "macOS will not prompt again: System Settings is opened at it and the app shown"
     assert json.loads(here.said()) == {
-        "program": "PhoneSimulator Helper",
+        "program": "PhoneSimulator",
         "app": str(here.app),
         "permissions": {"screen_recording": False, "accessibility": True},
         "prompted": [],
@@ -362,7 +362,7 @@ def test_request_lets_macos_prompt_the_first_time_and_opens_system_settings_afte
     )
     assert here("helper", "request") == 0
     said = here.said()
-    assert "macOS asks to allow PhoneSimulator Helper Screen Recording" in said
+    assert "macOS asks to allow PhoneSimulator Screen Recording" in said
     assert "macOS will not ask again for Accessibility: opened Privacy & Security > Accessibility" in said
 
 
@@ -375,7 +375,7 @@ def test_request_with_everything_allowed_does_nothing_and_says_so(tmp_path: Path
         ("screen_recording", True, False, True), ("accessibility", True, False, False)
     )
     assert here("helper", "request") == 0 and here.opened == []
-    assert "PhoneSimulator Helper already holds every permission it needs" in here.said()
+    assert "PhoneSimulator already holds every permission it needs" in here.said()
 
 
 def test_request_says_when_system_settings_did_not_open(tmp_path: Path) -> None:
