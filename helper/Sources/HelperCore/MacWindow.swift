@@ -110,6 +110,17 @@ public enum MacHitSearch {
         }
         return visit(root, depth: 0)?.0
     }
+
+    /// Where an input lands in a window: its sheet when one is attached, the sheet's own sheet when it has one, and so
+    /// on. A sheet takes every input of the window under it, whose elements stay in the tree and can lie deeper.
+    public static func front<Node>(_ window: Node, sheet: (Node) -> Node?) -> Node {
+        var front = window
+        for _ in 0..<40 {
+            guard let next = sheet(front) else { break }
+            front = next
+        }
+        return front
+    }
 }
 
 /// One window an app process owns, as the window server lists it: what choosing the window to show needs.

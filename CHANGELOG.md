@@ -43,6 +43,11 @@ Dates of 3.9.0 to 3.11.8 are those of the commits that set each version.
   Mac with sixty of them the answer goes from about 7,000 characters to a few hundred. One PhoneSimulator made, one
   in use, a running one, a real device and an Android device are always listed; `all: true` lists every simulator.
 
+### Fixed
+
+- On a macOS app, a click or a scroll while a sheet is open lands on the sheet, rather than on whatever the window
+  holds under it.
+
 ## [3.13.0] - 2026-11-27
 
 ### Changed

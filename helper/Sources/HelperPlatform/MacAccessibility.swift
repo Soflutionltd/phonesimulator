@@ -106,7 +106,9 @@ final class MacAccessibility {
         guard x.isFinite, y.isFinite, x >= 0, y >= 0, x < bounds.width, y < bounds.height else {
             throw HelperFailure("the point is outside the selected app window", status: 403)
         }
-        let root = try window(at: bounds)
+        let root = MacHitSearch.front(try window(at: bounds)) { element in
+            self.children(element).last { self.value($0, "AXRole") as? String == "AXSheet" }
+        }
         let point = CGPoint(x: bounds.minX+x, y: bounds.minY+y)
         let found = MacHitSearch.deepest(root, x: point.x, y: point.y, bounds: { element in
             self.frame(element).map { Rect(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) }

@@ -62,6 +62,18 @@ import Testing
         #expect(MacHitSearch.deepest(0, x: 20, y: 20, bounds: { _ in rect }, children: { [$0 + 1] }) == 39)
         #expect(MacHitSearch.deepest(0, x: 20, y: 20, bounds: { _ in rect }, children: { $0 == 0 ? Array(1...4000) : [] }) == 2999)
     }
+    @Test func aSheetTakesTheInputOfTheWindowUnderIt() {
+        let rect = Rect(x: 0, y: 0, width: 100, height: 100)
+        let tree = ["window": ["list", "sheet"], "list": ["row"], "row": ["cell"], "sheet": ["add"]]
+        func tapped(_ root: String) -> String? {
+            MacHitSearch.deepest(root, x: 20, y: 20, bounds: { _ in rect }, children: { tree[$0] ?? [] })
+        }
+        #expect(tapped("window") == "cell", "the window's own elements lie deeper than the sheet's")
+        #expect(tapped(MacHitSearch.front("window") { $0 == "window" ? "sheet" : nil }) == "add")
+        #expect(MacHitSearch.front("window") { _ in nil } == "window")
+        #expect(MacHitSearch.front("window") { ["window": "sheet", "sheet": "alert"][$0] } == "alert")
+        #expect(MacHitSearch.front(0) { $0 + 1 } == 40, "a malformed tree ends the walk")
+    }
     @Test func nonMacDevicesRefuseSemanticInput() async {
         let sent = Sent()
         await Router(device: FakeDevice()).answer(1, .mac(.init(kind: .info))) { await sent.add($0) }
