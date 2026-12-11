@@ -66,7 +66,7 @@ final class H264Stream: @unchecked Sendable {
             let timer = DispatchSource.makeTimerSource(queue: nil)
             timer.schedule(deadline: .now(), repeating: min(plan.keyFrameInterval / 2, 0.25))
             let source = self.source
-            timer.setEventHandler { source.async { [weak self] in self?.decide(changed: false) } }
+            timer.setEventHandler { [weak self] in source.async { [weak self] in self?.decide(changed: false) } }
             self.timer = timer
             timer.resume()
             source.async { [weak self] in self?.decide(changed: true) }
