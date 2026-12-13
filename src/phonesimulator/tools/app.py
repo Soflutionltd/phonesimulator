@@ -12,6 +12,7 @@ it records or reports what the app does.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -20,12 +21,21 @@ from phonesimulator.build.provider import working_folder
 from phonesimulator.build.stamp import SHA_KEY, compared, described, stamp_of
 from phonesimulator.connectors.base import Capability
 from phonesimulator.core.actions import ActionError
-from phonesimulator.core.control import AppControl, LogReader
+from phonesimulator.core.control import AppControl, LogReader, SimulatorTools
 from phonesimulator.core.instance import DeviceInstance
+from phonesimulator.platform.simctl import PRIVACY_ACTIONS, PRIVACY_SERVICES, PUSH_MAX
 from phonesimulator.protocol import DeviceKind
-from phonesimulator.tools.context import ToolContext, flag_arg, make_tool, ready_device, require, whole_arg
+from phonesimulator.tools.context import (
+    ToolContext,
+    flag_arg,
+    make_tool,
+    ready_device,
+    require,
+    simulator_tools,
+    whole_arg,
+)
 from phonesimulator.tools.results import Result, ToolRefused, text
-from phonesimulator.tools.schemas import LAUNCH_ARGS_MAX, LOG_LINES, LOG_SINCE_S
+from phonesimulator.tools.schemas import APP_ACTIONS, LAUNCH_ARGS_MAX, LOG_LINES, LOG_SINCE_S
 
 URL_MAX = 2000
 LAUNCH_ARG_MAX = 500
@@ -38,8 +48,17 @@ NEEDS: dict[str, Capability] = {
     "open_url": Capability.OPEN_URL,
     "logs": Capability.LOGS,
     "info": Capability.APP_LAUNCH,
+    "uninstall": Capability.APP_INSTALL,
+    "push": Capability.APP_LAUNCH,
+    "privacy": Capability.APP_LAUNCH,
+    "add_media": Capability.APP_INSTALL,
+    "data_folder": Capability.APP_LAUNCH,
 }
-ACTIONS = tuple(NEEDS)
+#: The actions only a simulator's tool can serve (`SimulatorTools`).
+SIMULATOR_ONLY = frozenset({"uninstall", "push", "privacy", "add_media", "data_folder"})
+#: The photos and videos ``add_media`` puts in the library: what the Photos app imports.
+MEDIA_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".heic", ".heif", ".gif", ".mov", ".mp4", ".m4v"})
+ACTIONS = APP_ACTIONS
 #: Schemes an agent may not open on the device: local files, inline documents, script, and the device's settings --
 #: an Android intent, which names any activity, and a content provider's data among them.
 REFUSED_SCHEMES = frozenset(
@@ -105,6 +124,68 @@ def installable(value: object, roots: tuple[Path, ...], kind: DeviceKind = "simu
     return real
 
 
+def media(value: object, roots: tuple[Path, ...]) -> Path:
+    """A photo or a video inside a folder this scope may install from, with every link followed first."""
+    if not isinstance(value, str) or not value.startswith("/"):
+        raise ToolRefused("path must be the absolute path of a photo or a video")
+    real = Path(value).resolve()
+    if real.suffix.lower() not in MEDIA_SUFFIXES or not real.is_file():
+        raise ToolRefused(f"{value} is not a photo or a video: {', '.join(sorted(MEDIA_SUFFIXES))}")
+    if not any(real.is_relative_to(root.resolve()) for root in roots):
+        places = ", ".join(str(root) for root in roots) or "no folder here"
+        raise ToolRefused(f"only a file inside {places} can be added")
+    return real
+
+
+def _payload(value: object) -> bytes:
+    """A notification's JSON, as APNs takes it: an object with its ``aps`` dictionary, at most `PUSH_MAX` bytes."""
+    if not isinstance(value, dict) or not isinstance(value.get("aps"), dict):
+        raise ToolRefused('payload is the notification as APNs takes it: {"aps": {"alert": "Hello"}}')
+    encoded = json.dumps(value, ensure_ascii=False).encode("utf-8")
+    if len(encoded) > PUSH_MAX:
+        raise ToolRefused(f"payload is at most {PUSH_MAX} bytes of JSON, as APNs allows")
+    return encoded
+
+
+async def _simulator_only(args: dict[str, Any], action: str, instance: DeviceInstance, ctx: ToolContext) -> str:
+    """What only a simulator's tool does to its apps: each checked, then made under a caption viewers show."""
+    tools: SimulatorTools = simulator_tools(ctx.manager.control(instance), f"sim_app {action}", instance)
+    udid = instance.udid
+    if action == "data_folder":
+        bundle = bundle_of(args.get("bundle_id"))
+        found = await tools.data_container(udid, bundle)
+        return f"{bundle} keeps its data in {found}" if found else f"{bundle} is not installed on {instance.name}"
+    if action == "add_media":
+        file = media(args.get("path"), ctx.roots)
+        await ctx.actions.announced(instance, ctx.caller, "app", f"add {file.name}", tools.add_media(udid, [str(file)]))
+        return f"added {file.name} to the library"
+    if action == "privacy":
+        access, service = args.get("access"), args.get("service")
+        if access not in PRIVACY_ACTIONS:
+            raise ToolRefused(f"privacy takes access: {', '.join(PRIVACY_ACTIONS)}")
+        if service not in PRIVACY_SERVICES:
+            raise ToolRefused(f"privacy takes a service: {', '.join(PRIVACY_SERVICES)}")
+        named = args.get("bundle_id")
+        if named is None and access != "reset":
+            raise ToolRefused(f"privacy {access} needs the bundle_id of the app it is for")
+        for_app = None if named is None else bundle_of(named)
+        whose = for_app or "every app"
+        changing = tools.privacy(udid, str(access), str(service), for_app)
+        await ctx.actions.announced(instance, ctx.caller, "app", f"{access} {service} for {whose}", changing)
+        return f"{service}: {access} for {whose}; iOS may have ended the app if it was running"
+    bundle = bundle_of(args.get("bundle_id"))
+    if action == "push":
+        payload = _payload(args.get("payload"))
+        await ctx.actions.announced(instance, ctx.caller, "app", f"notify {bundle}", tools.push(udid, bundle, payload))
+        return f"delivered a notification to {bundle}"
+    # simctl says nothing of an app that was not there: asked first, so the answer does not claim a removal.
+    if await ctx.manager.control(instance).app_info(udid, bundle) is None:
+        return f"{bundle} is not installed on {instance.name}"
+    await ctx.actions.announced(instance, ctx.caller, "app", f"uninstall {bundle}", tools.uninstall(udid, bundle))
+    instance.launched.pop(bundle, None)
+    return f"uninstalled {bundle}"
+
+
 async def _logs(args: dict[str, Any], instance: DeviceInstance, control: LogReader) -> str:
     since = whole_arg(args.get("since_s"), 60, LOG_SINCE_S, "since_s")
     lines = whole_arg(args.get("lines"), 50, LOG_LINES, "lines")
@@ -160,6 +241,8 @@ async def run(args: dict[str, Any], ctx: ToolContext) -> Result:
         raise ToolRefused(f"action is one of {', '.join(ACTIONS)}")
     instance = await ready_device(ctx)
     require(ctx, instance, (NEEDS[action],), f"sim_app {action}")
+    if action in SIMULATOR_ONLY:
+        return text(await _simulator_only(args, action, instance, ctx))
     control = ctx.manager.control(instance)
     if action == "launch":
         bundle, launch_args = bundle_of(args.get("bundle_id")), _launch_args(args.get("args"))

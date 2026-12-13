@@ -80,7 +80,7 @@ def offenders() -> list[tuple[str, int, str]]:
         REPO_ROOT,
         SCAN_DIRS,
         ("src/phonesimulator/platform/macos.py", "src/phonesimulator/testing/"),
-        ("open", "osascript", "lsappinfo", "defaults", "pbpaste"),
+        ("open", "osascript", "lsappinfo", "defaults"),
     )
     simulator_commands = _containment.offenders(
         REPO_ROOT,
@@ -90,7 +90,8 @@ def offenders() -> list[tuple[str, int, str]]:
             "src/phonesimulator/platform/simctl.py",
             "src/phonesimulator/testing/",
         ),
-        ("log", "pbcopy"),
+        # This Mac's pasteboard is read only by `platform.macos`; a simulator's, by its own simctl subcommand.
+        ("log", "pbcopy", "pbpaste"),
     )
     return sorted(set(found + mac + simulator_commands))
 

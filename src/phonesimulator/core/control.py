@@ -167,6 +167,39 @@ class DeviceControl(AppControl, LogReader, Pasteboard, Display, StatusBar, Place
     """Everything PhoneSimulator asks of a device's own tool."""
 
 
+@runtime_checkable
+class SimulatorTools(Protocol):
+    """What only a simulator's tool does: reading its pasteboard, removing an app, delivering a notification, granting
+    a permission, adding photos, finding an app's data and drawing any status bar. devicectl and adb have no such
+    calls, so a real device or an Android one is refused by name rather than half served."""
+
+    async def pbpaste(self, udid: str) -> str:
+        """The text on the device's pasteboard."""
+        ...
+
+    async def uninstall(self, udid: str, bundle_id: str) -> None: ...
+
+    async def push(self, udid: str, bundle_id: str, payload: bytes) -> None:
+        """Deliver a notification, its JSON payload as APNs takes it."""
+        ...
+
+    async def privacy(self, udid: str, action: str, service: str, bundle_id: str | None) -> None:
+        """Grant, revoke or reset a permission (`simctl.PRIVACY_SERVICES`)."""
+        ...
+
+    async def add_media(self, udid: str, paths: Sequence[str]) -> None:
+        """Add photos and videos to the device's library."""
+        ...
+
+    async def data_container(self, udid: str, bundle_id: str) -> Path | None:
+        """The folder on this Mac an installed app keeps its data in, or None when it is not installed."""
+        ...
+
+    async def status_bar_override(self, udid: str, overrides: Sequence[str]) -> None:
+        """Draw the status bar as simctl's flags say, such as ``--time 10:30``."""
+        ...
+
+
 #: The changes a device's tool may put back exactly (`ExactRestore`): each kind of change, and turning the device.
 EXACT_CHANGES = ("appearance", "text_size", "contrast", "reduce_motion", "status_bar", "rotation")
 
@@ -245,6 +278,27 @@ class SimulatorControl:
 
     async def pbcopy(self, udid: str, text: str) -> None:
         await self.simctl.pbcopy(udid, text)
+
+    async def pbpaste(self, udid: str) -> str:
+        return await self.simctl.pbpaste(udid)
+
+    async def uninstall(self, udid: str, bundle_id: str) -> None:
+        await self.simctl.uninstall(udid, bundle_id)
+
+    async def push(self, udid: str, bundle_id: str, payload: bytes) -> None:
+        await self.simctl.push(udid, bundle_id, payload)
+
+    async def privacy(self, udid: str, action: str, service: str, bundle_id: str | None) -> None:
+        await self.simctl.privacy(udid, action, service, bundle_id)
+
+    async def add_media(self, udid: str, paths: Sequence[str]) -> None:
+        await self.simctl.add_media(udid, paths)
+
+    async def data_container(self, udid: str, bundle_id: str) -> Path | None:
+        return await self.simctl.app_container(udid, bundle_id, "data")
+
+    async def status_bar_override(self, udid: str, overrides: Sequence[str]) -> None:
+        await self.simctl.status_bar(udid, overrides)
 
     async def appearance(self, udid: str, mode: str) -> None:
         await self.simctl.appearance(udid, mode)

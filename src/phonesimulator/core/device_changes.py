@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from phonesimulator.core.control import DeviceControl, DisplayState, ExactRestore
+from phonesimulator.core.control import DeviceControl, DisplayState, ExactRestore, SimulatorTools
 from phonesimulator.platform.errors import DeviceControlError
 from phonesimulator.storage.private import ensure_private_dir
 
@@ -282,6 +282,13 @@ class Changes:
             was = {EXACT: await self.control.saved(self.udid, "status_bar")}
         await self.control.demo_status_bar(self.udid)
         self._keep("status_bar", was)
+
+    async def custom_bar(self, flags: Sequence[str]) -> None:
+        """A simulator's status bar drawn as simctl's `flags` say; put back as the demo one is."""
+        if not isinstance(self.control, SimulatorTools):
+            raise DeviceControlError("only a simulator's status bar is drawn to order")
+        await self.control.status_bar_override(self.udid, flags)
+        self._keep("status_bar", True)
 
     async def locate(self, latitude: float, longitude: float) -> None:
         await self.control.locate(self.udid, latitude, longitude)

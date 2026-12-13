@@ -31,6 +31,7 @@ from phonesimulator.config.model import SimConfig
 from phonesimulator.connectors.base import Capability, ReportsStarting, ReportsTrouble
 from phonesimulator.connectors.iphone.connector import DRIVEN
 from phonesimulator.core.actions import AgentActions
+from phonesimulator.core.control import SimulatorTools
 from phonesimulator.core.drivers import Drivers
 from phonesimulator.core.flows import FlowStore
 from phonesimulator.core.given import GivenLogins
@@ -230,3 +231,16 @@ def require(ctx: ToolContext, instance: DeviceInstance, needs: Iterable[Capabili
             f"{what} needs {', '.join(missing)}, which the {instance.connector} connector showing this device "
             f"cannot do{why}. {ctx.copy.doctor_hint}"
         )
+
+
+#: How a refusal of what only a simulator does names the device it was asked of.
+NOT_SIMULATOR = {"physical": "a real device", "mac": "a macOS app", "android": "an Android device"}
+
+
+def simulator_tools(control: object, what: str, instance: DeviceInstance) -> SimulatorTools:
+    """The device's tool, when it is a simulator's -- the only one that does `what` -- else a refusal saying so."""
+    if not isinstance(control, SimulatorTools):
+        raise ToolRefused(
+            f"{what} works on an iOS simulator only, not on {NOT_SIMULATOR.get(instance.kind, 'this device')}"
+        )
+    return control

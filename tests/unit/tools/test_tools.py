@@ -152,7 +152,7 @@ async def test_device_info_does_not_start_one_boot_does_and_both_give_the_build_
     assert await use(rig, "sim_device", {"action": "reboot"}) == text(
         "action is one of windows, window, info, list, choose, boot, restart, stop, appearance, "
         "status_bar, location, clear_location, "
-        "text_size, contrast, reduce_motion, rotate, health",
+        "text_size, contrast, reduce_motion, rotate, health, clipboard, set_clipboard",
         error=True,
     )
 
@@ -609,7 +609,7 @@ async def test_an_app_already_running_or_not_running_is_said_so_and_relaunch_sta
         ({"action": "open_url", "url": "App-Prefs:root=General"}, "App-Prefs: URLs are not opened"),
         ({"action": "open_url", "url": "no scheme here"}, "url must be a URL with a scheme"),
         ({"action": "open_url", "url": "https://" + "a" * 2000}, "url must be a URL with a scheme"),
-        ({"action": "uninstall"}, "action is one of launch, terminate, install, open_url, logs"),
+        ({"action": "remove"}, "action is one of launch, terminate, install, open_url, logs, info, uninstall"),
         ({"action": "logs", "since_s": 0}, "since_s must be a whole number from 1 to 300"),
         ({"action": "logs", "lines": 999}, "lines must be a whole number from 1 to 200"),
         ({"action": "logs", "filter": "x" * 201}, "filter is text of at most 200 characters"),

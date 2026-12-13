@@ -32,6 +32,28 @@ BOOTED = "Booted"
 APPEARANCES = ("light", "dark")
 SCREENSHOT_TYPES = ("png", "jpeg")
 UI_OPTIONS = ("appearance", "content_size", "increase_contrast")
+#: The containers ``get_app_container`` finds: the app's bundle, or the folder its data lives in.
+CONTAINERS = ("app", "data")
+#: What ``simctl privacy`` does to a permission.
+PRIVACY_ACTIONS = ("grant", "revoke", "reset")
+#: The services ``simctl privacy`` takes; ``all`` stands for every one of them.
+PRIVACY_SERVICES = (
+    "all",
+    "calendar",
+    "contacts-limited",
+    "contacts",
+    "location",
+    "location-always",
+    "photos-add",
+    "photos",
+    "media-library",
+    "microphone",
+    "motion",
+    "reminders",
+    "siri",
+)
+#: The largest notification payload a simulator takes, as APNs does: 4 KB of JSON.
+PUSH_MAX = 4096
 CODECS = ("h264", "hevc")
 #: What simctl says of a device shut down, or on its way there, when asked for what only a booted one does.
 SHUT_DOWN_STATES = ("current state: Shutdown", "current state: Shutting Down")
@@ -136,6 +158,12 @@ def _coordinate(latitude: float, longitude: float) -> str:
     ):
         raise SimctlError(f"not a place: {latitude!r}, {longitude!r}")
     return f"{latitude:.6f},{longitude:.6f}"
+
+
+def _file(path: str) -> str:
+    if not isinstance(path, str) or not path.startswith("/") or "\x00" in path:
+        raise SimctlError(f"not an absolute file path: {path!r}")
+    return path
 
 
 def _text(value: str, what: str) -> str:
@@ -289,10 +317,13 @@ class Simctl:
         )
         return result.ok
 
-    async def app_container(self, udid: str, bundle_id: str) -> Path | None:
-        """Where an installed app's bundle is, or None when the device has no app with that bundle id."""
+    async def app_container(self, udid: str, bundle_id: str, container: str = "app") -> Path | None:
+        """Where an installed app's bundle is -- or, for ``data``, the folder its documents, preferences and databases
+        are in -- or None when the device has no app with that bundle id."""
+        if container not in CONTAINERS:
+            raise SimctlError(f"not an app container: {container!r}")
         result = await self._run(
-            "get_app_container", _udid(udid), _bundle_id(bundle_id), "app", tolerate=(_NOT_INSTALLED,)
+            "get_app_container", _udid(udid), _bundle_id(bundle_id), container, tolerate=(_NOT_INSTALLED,)
         )
         found = result.out.strip()
         return Path(found) if result.ok and found.startswith("/") else None
@@ -303,6 +334,35 @@ class Simctl:
     async def pbcopy(self, udid: str, text: str) -> None:
         """Put text on the device's pasteboard -- how any Unicode reaches a field, whatever the keyboard layout."""
         await self._run("pbcopy", _udid(udid), input_data=text.encode("utf-8"))
+
+    async def pbpaste(self, udid: str) -> str:
+        """The text on the device's pasteboard; empty when it holds none."""
+        return (await self._run("pbpaste", _udid(udid))).out
+
+    async def uninstall(self, udid: str, bundle_id: str) -> None:
+        await self._run("uninstall", _udid(udid), _bundle_id(bundle_id))
+
+    async def push(self, udid: str, bundle_id: str, payload: bytes) -> None:
+        """Deliver a notification to an app, as APNs would: `payload` is its JSON, at most `PUSH_MAX` bytes."""
+        if not payload or len(payload) > PUSH_MAX:
+            raise SimctlError(f"a notification's payload is 1 to {PUSH_MAX} bytes of JSON")
+        await self._run("push", _udid(udid), _bundle_id(bundle_id), "-", input_data=payload)
+
+    async def privacy(self, udid: str, action: str, service: str, bundle_id: str | None) -> None:
+        """Grant, revoke or reset an app's permission for a service -- or, with no `bundle_id`, reset it for every
+        app, which is all simctl lets ``reset`` do without one."""
+        if action not in PRIVACY_ACTIONS or service not in PRIVACY_SERVICES:
+            raise SimctlError(f"not a permission change: {action!r} {service!r}")
+        if bundle_id is None and action != "reset":
+            raise SimctlError("only reset is made for every app at once")
+        bundle = () if bundle_id is None else (_bundle_id(bundle_id),)
+        await self._run("privacy", _udid(udid), action, service, *bundle)
+
+    async def add_media(self, udid: str, paths: Sequence[str]) -> None:
+        """Add photos and videos to the device's library, as AirDrop would."""
+        if not paths:
+            raise SimctlError("adding media needs a file")
+        await self._run("addmedia", _udid(udid), *(_file(path) for path in paths), timeout=120.0)
 
     async def appearance(self, udid: str, mode: str) -> None:
         if mode not in APPEARANCES:
