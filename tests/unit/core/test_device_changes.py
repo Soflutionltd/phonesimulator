@@ -372,3 +372,13 @@ async def test_a_real_device_s_changes_ask_its_session_which_app_is_in_front_and
     instance.session = session
     simulator = await rig.up("tp-2")
     assert rig.manager.changes(simulator).front_app is None
+
+
+async def test_a_status_bar_drawn_to_order_is_a_simulator_s_and_is_remembered_as_the_demo_one_is() -> None:
+    fake = FakeXcrun()
+    ledger = DeviceChanges()
+    await ledger.on(SimulatorControl(Simctl(fake)), BOOTED_UDID, remember=True).custom_bar(["--time", "10:30"])
+    assert fake.argv() == [("simctl", "status_bar", BOOTED_UDID, "override", "--time", "10:30")]
+    assert "status_bar" in ledger.changed
+    with pytest.raises(DeviceControlError, match="only a simulator's status bar is drawn to order"):
+        await DeviceChanges().on(FakeControl(), UDID, remember=True).custom_bar(["--time", "10:30"])

@@ -31,17 +31,19 @@ With build tools on:
 
 ## `sim_device`
 
-Your iOS Simulator, a real iPhone or iPad, or an Android emulator or phone. info: which device, its state and how to build for it (does not start it). list: the simulators and connected devices you could use -- the simulators that are shut down only counted, unless all: true. choose: switch to one by udid -- your own: other agents keep theirs, and the viewer follows when you are the only agent here or pass default: true. boot: start it -- or, with udid, that device beside yours -- and wait until it is ready; on a real device, open a session (it is never powered on). boot, choose and info on a running device answer a viewer: link -- open it in the person's browser at once to show them the device. restart: shut it down and start it again -- for when its apps stop answering sim_snapshot, as they can after UI tests; a real device is never restarted: its session is reconnected; a macOS app is quit and opened again, losing what it had open. stop: end your session on it and let it go; shutdown: true shuts a simulator or an emulator down too, never a real device. appearance: light or dark. status_bar: preset demo (9:41, full signal and battery) or clear. location: latitude and longitude, or waypoints and a speed in m/s to move along them; clear_location ends it. text_size: size. contrast, reduce_motion: on. A real device gets back what these changed when it is let go. rotate: turn a simulator as Simulator.app's Device > Rotate does, or an Android device, to the way the app should lie; it answers how the app on screen then lies -- one that runs only upright stays portrait -- and the device stays turned until turned back. health: whether the device can be seen, read and touched now, each checked on the device -- call it before a run of steps on a real device, and when it says not ready, tell the person what stands in the way.
+Your iOS Simulator, a real iPhone or iPad, or an Android emulator or phone. info: which device, its state and how to build for it (does not start it). list: the simulators and connected devices you could use -- the simulators that are shut down only counted, unless all: true. choose: switch to one by udid -- your own: other agents keep theirs, and the viewer follows when you are the only agent here or pass default: true. boot: start it -- or, with udid, that device beside yours -- and wait until it is ready; on a real device, open a session (it is never powered on). boot, choose and info on a running device answer a viewer: link -- open it in the person's browser at once to show them the device. restart: shut it down and start it again -- for when its apps stop answering sim_snapshot, as they can after UI tests; a real device is never restarted: its session is reconnected; a macOS app is quit and opened again, losing what it had open. stop: end your session on it and let it go; shutdown: true shuts a simulator or an emulator down too, never a real device. appearance: light or dark. status_bar: preset demo (9:41, full signal and battery) or clear, or on a simulator a bar of your own. clipboard: the text on a simulator's pasteboard; set_clipboard puts text on it. location: latitude and longitude, or waypoints and a speed in m/s to move along them; clear_location ends it. text_size: size. contrast, reduce_motion: on. A real device gets back what these changed when it is let go. rotate: turn a simulator as Simulator.app's Device > Rotate does, or an Android device, to the way the app should lie; it answers how the app on screen then lies -- one that runs only upright stays portrait -- and the device stays turned until turned back. health: whether the device can be seen, read and touched now, each checked on the device -- call it before a run of steps on a real device, and when it says not ready, tell the person what stands in the way.
 
 Offered always. Needs a connector that can do `lifecycle`.
 
 | Argument | Type | Allowed | Required |
 |---|---|---|---|
-| `action` | string | `windows`, `window`, `info`, `list`, `choose`, `boot`, `restart`, `stop`, `appearance`, `status_bar`, `location`, `clear_location`, `text_size`, `contrast`, `reduce_motion`, `rotate`, `health` | no |
+| `action` | string | `windows`, `window`, `info`, `list`, `choose`, `boot`, `restart`, `stop`, `appearance`, `status_bar`, `location`, `clear_location`, `text_size`, `contrast`, `reduce_motion`, `rotate`, `health`, `clipboard`, `set_clipboard` | no |
 | `udid` | string | — | no |
 | `window` | integer or string | window: a window ID or unique title from sim_device windows, within this app | no |
 | `mode` | string | `light`, `dark` | no |
 | `preset` | string | `demo`, `clear` | no |
+| `bar` | object | status_bar on a simulator, instead of a preset: what to show, such as {"time": "10:30", "battery": 20}; preset clear gives back the device's own | no |
+| `text` | string | set_clipboard: the text | no |
 | `latitude` | number | -90 to 90 | no |
 | `longitude` | number | -180 to 180 | no |
 | `waypoints` | array of array | 2 to 100 items; [[latitude, longitude], ...] to move along, in order | no |
@@ -98,13 +100,13 @@ Offered always. Needs a connector that can do `input_touch`.
 
 ## `sim_app`
 
-Apps on the device. launch or terminate a bundle_id -- launching an app that is already running only brings it to the front, so give relaunch: true to start it fresh; a launch answers with the screen it opened on; install a built .app, or an .apk on Android (a path in a folder you may install from, or DerivedData); open_url; logs: the device log for the last since_s seconds, for a bundle_id (else errors and faults), optionally filtered; info: the app installed under a bundle_id, and for one sim_build_run stamped with its commit (build.stamp_source), whether it is the code in your folder now. launch, terminate, install and open_url change the device: where one agent drives it at a time, they are refused while another agent has acted on it in the last 2 minutes.
+Apps on the device. launch or terminate a bundle_id -- launching an app that is already running only brings it to the front, so give relaunch: true to start it fresh; a launch answers with the screen it opened on; install a built .app, or an .apk on Android (a path in a folder you may install from, or DerivedData); open_url; logs: the device log for the last since_s seconds, for a bundle_id (else errors and faults), optionally filtered; info: the app installed under a bundle_id, and for one sim_build_run stamped with its commit (build.stamp_source), whether it is the code in your folder now. On a simulator also: uninstall a bundle_id; push a notification payload to it, as APNs takes it; privacy: grant, revoke or reset a service's permission for it (reset without bundle_id: for every app); add_media: a photo or video at path to the library; data_folder: the folder on this Mac where it keeps its documents and databases. All but logs, info and data_folder change the device: where one agent drives it at a time, they are refused while another agent has acted on it in the last 2 minutes.
 
 Offered always. Needs a connector that can do `app_launch`.
 
 | Argument | Type | Allowed | Required |
 |---|---|---|---|
-| `action` | string | `launch`, `terminate`, `install`, `open_url`, `logs`, `info` | yes |
+| `action` | string | `launch`, `terminate`, `install`, `open_url`, `logs`, `info`, `uninstall`, `push`, `privacy`, `add_media`, `data_folder` | yes |
 | `bundle_id` | string | — | no |
 | `relaunch` | boolean | — | no |
 | `snapshot` | string | `full`, `none`; launch: the screen the app opened on, once it settled (full, the default), or none | no |
@@ -115,6 +117,9 @@ Offered always. Needs a connector that can do `app_launch`.
 | `filter` | string | — | no |
 | `lines` | integer | 1 to 200 | no |
 | `folder` | string | info: the checkout to compare the app with (default: the folder builds run in) | no |
+| `payload` | object | push: the notification, such as {"aps": {"alert": "Hello", "badge": 1}} | no |
+| `service` | string | `all`, `calendar`, `contacts-limited`, `contacts`, `location`, `location-always`, `photos-add`, `photos`, `media-library`, `microphone`, `motion`, `reminders`, `siri` | no |
+| `access` | string | `grant`, `revoke`, `reset` | no |
 | `steal` | boolean | take the device over from another agent that has driven it in the last 2 minutes; only when the person asked for it | no |
 
 ## `sim_record`

@@ -15,7 +15,13 @@ from phonesimulator.build.destination import TEXT_MAX as DESTINATION_TEXT_MAX
 from phonesimulator.build.flutter import DEFINE_VALUE_MAX, DEFINES_MAX, FLAVOR_MAX
 from phonesimulator.build.runner import TEST_ID_MAX, TESTS_MAX
 from phonesimulator.core.actions import MAX_STEPS
-from phonesimulator.core.device_settings import SPEED_BOUNDS, WAYPOINTS_MAX
+from phonesimulator.core.device_settings import (
+    BAR_TEXT_MAX,
+    BATTERY_STATES,
+    NETWORKS,
+    SPEED_BOUNDS,
+    WAYPOINTS_MAX,
+)
 from phonesimulator.core.flows import BATCHES_MAX, DESCRIPTION_MAX
 from phonesimulator.core.flows import STEPS_MAX as FLOW_STEPS_MAX
 from phonesimulator.core.recordings import FPS as RECORDING_FPS
@@ -24,7 +30,7 @@ from phonesimulator.core.recordings import MAX_SECONDS as RECORDING_MAX_SECONDS
 from phonesimulator.core.recordings import PRESETS as RECORDING_PRESETS
 from phonesimulator.core.recordings import QUALITIES as RECORDING_QUALITIES
 from phonesimulator.core.recordings import WIDTHS as RECORDING_WIDTHS
-from phonesimulator.platform.simctl import CONTENT_SIZES
+from phonesimulator.platform.simctl import CONTENT_SIZES, PRIVACY_ACTIONS, PRIVACY_SERVICES
 from phonesimulator.validation import XCODE_NAME_MAX
 
 #: What `steal` says in each tool that changes the device (`core.drivers`).
@@ -63,6 +69,24 @@ DEVICE_ACTIONS = (
     "reduce_motion",
     "rotate",
     "health",
+    "clipboard",
+    "set_clipboard",
+)
+#: The most text `sim_device` puts on a simulator's pasteboard, or answers from it.
+CLIPBOARD_MAX = 20_000
+#: What `sim_app` does with apps.
+APP_ACTIONS = (
+    "launch",
+    "terminate",
+    "install",
+    "open_url",
+    "logs",
+    "info",
+    "uninstall",
+    "push",
+    "privacy",
+    "add_media",
+    "data_folder",
 )
 #: What `sim_flutter` does: start the app and keep it running, put changes on it, end it, or say how it stands.
 FLUTTER_ACTIONS = ("run", "hot_reload", "hot_restart", "stop", "status")
@@ -145,14 +169,16 @@ SCHEMAS: dict[str, tuple[str, dict[str, Any]]] = {
         "is reconnected; a macOS app is quit and opened again, losing what it had open. stop: end your session on "
         "it and let it go; shutdown: true shuts a simulator or an emulator down too, never a real device. "
         "appearance: light or "
-        "dark. status_bar: preset demo (9:41, full signal and battery) or clear. location: latitude and longitude, or "
+        "dark. status_bar: preset demo (9:41, full signal and battery) or clear, or on a simulator a bar of your own. "
+        "clipboard: the text on a simulator's pasteboard; set_clipboard puts text on it. "
+        "location: latitude and longitude, or "
         "waypoints and a speed in m/s to move along them; clear_location ends it. text_size: size. contrast, "
         "reduce_motion: on. A real device gets back what these changed when it is let go. rotate: turn a simulator "
         "as Simulator.app's Device > Rotate does, or an Android device, to the way the app should lie; it answers "
         "how the app on screen "
         "then lies -- one that runs only upright stays portrait -- and the device stays turned until turned back. "
-        "health: whether the device can be seen, read and touched now, each checked on the device -- call it before a "
-        "run of steps on a real device, and when it says not ready, tell the person what stands in the way.",
+        "health: whether the device can be seen, read and touched now, each checked on the device -- call it before "
+        "a run of steps on a real device, and when it says not ready, tell the person what stands in the way.",
         schema(
             {
                 "action": {"type": "string", "enum": list(DEVICE_ACTIONS)},
@@ -163,6 +189,23 @@ SCHEMAS: dict[str, tuple[str, dict[str, Any]]] = {
                 },
                 "mode": {"type": "string", "enum": ["light", "dark"]},
                 "preset": {"type": "string", "enum": ["demo", "clear"]},
+                "bar": {
+                    "type": "object",
+                    "properties": {
+                        "time": {"type": "string", "maxLength": BAR_TEXT_MAX},
+                        "network": {"type": "string", "enum": list(NETWORKS)},
+                        "wifi_bars": {"type": "integer", "minimum": 0, "maximum": 3},
+                        "cellular_bars": {"type": "integer", "minimum": 0, "maximum": 4},
+                        "operator": {"type": "string", "maxLength": BAR_TEXT_MAX},
+                        "battery": {"type": "integer", "minimum": 0, "maximum": 100},
+                        "battery_state": {"type": "string", "enum": list(BATTERY_STATES)},
+                    },
+                    "additionalProperties": False,
+                    "minProperties": 1,
+                    "description": "status_bar on a simulator, instead of a preset: what to show, such as "
+                    '{"time": "10:30", "battery": 20}; preset clear gives back the device\'s own',
+                },
+                "text": {"type": "string", "maxLength": CLIPBOARD_MAX, "description": "set_clipboard: the text"},
                 "latitude": {"type": "number", "minimum": -90, "maximum": 90},
                 "longitude": {"type": "number", "minimum": -180, "maximum": 180},
                 "waypoints": {
@@ -314,11 +357,14 @@ SCHEMAS: dict[str, tuple[str, dict[str, Any]]] = {
         "path in a folder you may install from, or DerivedData); open_url; logs: the device log for the last "
         "since_s seconds, for a bundle_id (else errors and faults), optionally filtered; info: the app installed "
         "under a bundle_id, and for one sim_build_run stamped with its commit (build.stamp_source), whether it is the "
-        "code in your folder now. launch, terminate, install and open_url change the device: where one agent drives "
-        "it at a time, they are refused while another agent has acted on it in the last 2 minutes.",
+        "code in your folder now. On a simulator also: uninstall a bundle_id; push a notification payload to it, as "
+        "APNs takes it; privacy: grant, revoke or reset a service's permission for it (reset without bundle_id: for "
+        "every app); add_media: a photo or video at path to the library; data_folder: the folder on this Mac where "
+        "it keeps its documents and databases. All but logs, info and data_folder change the device: where one agent "
+        "drives it at a time, they are refused while another agent has acted on it in the last 2 minutes.",
         schema(
             {
-                "action": {"type": "string", "enum": ["launch", "terminate", "install", "open_url", "logs", "info"]},
+                "action": {"type": "string", "enum": list(APP_ACTIONS)},
                 "bundle_id": {"type": "string"},
                 "relaunch": {"type": "boolean"},
                 "snapshot": {
@@ -337,6 +383,12 @@ SCHEMAS: dict[str, tuple[str, dict[str, Any]]] = {
                     "maxLength": FOLDER_MAX,
                     "description": "info: the checkout to compare the app with (default: the folder builds run in)",
                 },
+                "payload": {
+                    "type": "object",
+                    "description": 'push: the notification, such as {"aps": {"alert": "Hello", "badge": 1}}',
+                },
+                "service": {"type": "string", "enum": list(PRIVACY_SERVICES)},
+                "access": {"type": "string", "enum": list(PRIVACY_ACTIONS)},
                 "steal": _STEAL,
             },
             required=("action",),

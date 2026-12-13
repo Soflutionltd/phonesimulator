@@ -33,7 +33,7 @@ HOLD_S = 120.0
 CHANGING: dict[str, frozenset[str] | None] = {
     "sim_act": None,
     "sim_login": None,
-    "sim_app": frozenset({"launch", "terminate", "install", "open_url"}),
+    "sim_app": frozenset({"launch", "terminate", "install", "open_url", "uninstall", "push", "privacy", "add_media"}),
     "sim_build_run": None,
     "sim_test": None,
     "sim_flutter": frozenset({"run", "hot_reload", "hot_restart", "stop"}),
@@ -53,6 +53,7 @@ CHANGING: dict[str, frozenset[str] | None] = {
             "contrast",
             "reduce_motion",
             "rotate",
+            "set_clipboard",
         }
     ),
 }

@@ -33,6 +33,13 @@ Dates of 3.9.0 to 3.11.8 are those of the commits that set each version.
   above it that has one, rather than a new one being created and booted (about 20 s). The home folder and the
   folders above it are never used.
 - `phonesimulator warm [FOLDER]` boots a project's simulator ahead of time and waits until it is ready.
+- On a simulator, agents no longer need `xcrun simctl` for everyday jobs. `sim_device clipboard` reads the text on
+  the pasteboard (answered as data, not instructions) and `set_clipboard` puts text on it; `sim_device status_bar`
+  takes a `bar` to draw any time, network, signal, carrier or battery. `sim_app` adds `uninstall`, `push` (a
+  notification payload as APNs takes it), `privacy` (grant, revoke or reset a service's permission), `add_media` (a
+  photo or video from a folder the scope may install from) and `data_folder` (where an app keeps its data on this
+  Mac). A real device, an Android device or a macOS app refuses each by name. The pasteboard carries text only:
+  simctl has no way to put an image on it.
 - `phonesimulator helper request` has the helper ask macOS for the Screen Recording and Accessibility it lacks, with
   macOS's own prompts, and opens System Settings for those macOS will not prompt for again. A helper that starts to
   show a macOS app asks by itself, once, for what that app needs.

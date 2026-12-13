@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from phonesimulator.connectors.base import Capability
+from phonesimulator.core.control import SimulatorTools
 from phonesimulator.core.device_changes import Changes
 from phonesimulator.platform.simctl import CONTENT_SIZES
 
@@ -56,10 +57,64 @@ def _appearance(args: dict[str, Any], changes: Changes) -> tuple[str, Awaitable[
     return f"appearance {mode}", changes.appearance(mode)
 
 
+#: The networks a simulator's status bar may show, as simctl names them; hide shows none.
+NETWORKS = ("hide", "wifi", "3g", "4g", "lte", "lte-a", "lte+", "5g", "5g+", "5g-uwb", "5g-uc")
+BATTERY_STATES = ("charging", "charged", "discharging")
+#: The longest time or carrier name a status bar is given.
+BAR_TEXT_MAX = 24
+#: Each part of a status bar drawn to order: simctl's flag, and the whole numbers it takes, or None for words.
+BAR_PARTS: dict[str, tuple[str, tuple[int, int] | None]] = {
+    "time": ("--time", None),
+    "network": ("--dataNetwork", None),
+    "wifi_bars": ("--wifiBars", (0, 3)),
+    "cellular_bars": ("--cellularBars", (0, 4)),
+    "operator": ("--operatorName", None),
+    "battery": ("--batteryLevel", (0, 100)),
+    "battery_state": ("--batteryState", None),
+}
+_WORDS = {"network": NETWORKS, "battery_state": BATTERY_STATES}
+
+
+def _bar_value(part: str, value: object) -> str:
+    bounds, words = BAR_PARTS[part][1], _WORDS.get(part)
+    if bounds is not None:
+        low, high = bounds
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise SettingRefused(f"bar.{part} is a whole number from {low} to {high}")
+        return str(value)
+    if words is not None:
+        if value not in words:
+            raise SettingRefused(f"bar.{part} is one of {', '.join(words)}")
+        return str(value)
+    if not isinstance(value, str) or not 0 < len(value) <= BAR_TEXT_MAX or value.startswith("-") or "\x00" in value:
+        raise SettingRefused(f"bar.{part} is text of 1 to {BAR_TEXT_MAX} characters, not starting with a dash")
+    return value
+
+
+def bar_flags(bar: object) -> list[str]:
+    """simctl's flags for a status bar drawn to order: `bar` names each part to change (`BAR_PARTS`)."""
+    if not isinstance(bar, dict) or not bar:
+        raise SettingRefused(f"bar names what to show: {', '.join(BAR_PARTS)}")
+    unknown = sorted(set(bar) - set(BAR_PARTS))
+    if unknown:
+        raise SettingRefused(f"bar has no {', '.join(unknown)}: it takes {', '.join(BAR_PARTS)}")
+    flags: list[str] = []
+    for part, value in bar.items():
+        flags += [BAR_PARTS[part][0], _bar_value(part, value)]
+    return flags
+
+
 def _status_bar(args: dict[str, Any], changes: Changes) -> tuple[str, Awaitable[None]]:
-    preset = args.get("preset")
+    preset, bar = args.get("preset"), args.get("bar")
+    if bar is not None and preset is not None:
+        raise SettingRefused("status_bar takes a preset or a bar, not both")
+    if bar is not None:
+        flags = bar_flags(bar)
+        if not isinstance(changes.control, SimulatorTools):
+            raise SettingRefused("status_bar bar draws a simulator's status bar only; use preset demo here")
+        return "status bar " + ", ".join(f"{part} {value}" for part, value in bar.items()), changes.custom_bar(flags)
     if preset not in ("demo", "clear"):
-        raise SettingRefused("status_bar takes a preset of demo or clear")
+        raise SettingRefused("status_bar takes a preset of demo or clear, or a bar to draw")
     said = "demo status bar" if preset == "demo" else "the device's own status bar"
     return said, changes.status_bar(preset == "demo")
 

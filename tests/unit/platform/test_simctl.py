@@ -151,6 +151,16 @@ Call = Callable[[Simctl], Awaitable[Any]]
         lambda s: s.location(UDID, 0, "east"),  # type: ignore[arg-type]
         lambda s: s.route(UDID, [(1, 2)], 20),
         lambda s: s.route(UDID, [(1, 2), (3, 4)], 0),
+        lambda s: s.app_container(UDID, "com.acme.Notes", "groups"),
+        lambda s: s.uninstall(UDID, "-rf"),
+        lambda s: s.push(UDID, "com.acme.Notes", b""),
+        lambda s: s.push(UDID, "com.acme.Notes", b"x" * 4097),
+        lambda s: s.privacy(UDID, "allow", "photos", "com.acme.Notes"),
+        lambda s: s.privacy(UDID, "grant", "camera", "com.acme.Notes"),
+        lambda s: s.privacy(UDID, "grant", "photos", None),
+        lambda s: s.add_media(UDID, []),
+        lambda s: s.add_media(UDID, ["-photo.jpg"]),
+        lambda s: s.add_media(UDID, ["/tmp/a\x00.jpg"]),
     ],
 )
 async def test_nothing_that_could_read_as_an_option_reaches_simctl(call: Call) -> None:
@@ -268,3 +278,28 @@ async def test_a_device_is_renamed_by_its_udid_and_a_name_with_spaces_is_one_arg
     simctl, fake = make()
     await simctl.rename(UDID, "PhoneSimulator · Notes app")
     assert fake.calls[-1].args == ("simctl", "rename", UDID, "PhoneSimulator · Notes app")
+
+
+async def test_the_pasteboard_is_read_and_apps_are_removed_notified_granted_and_given_media() -> None:
+    simctl, fake = make(
+        FakeXcrun()
+        .on("simctl", "pbpaste", out="copied text")
+        .on("simctl", "get_app_container", UDID, "com.acme.Notes", "data", out="/data/Application/ABC\n")
+    )
+    assert await simctl.pbpaste(UDID) == "copied text"
+    await simctl.uninstall(UDID, "com.acme.Notes")
+    await simctl.push(UDID, "com.acme.Notes", b'{"aps": {"alert": "Hi"}}')
+    await simctl.privacy(UDID, "grant", "photos", "com.acme.Notes")
+    await simctl.privacy(UDID, "reset", "all", None)
+    await simctl.add_media(UDID, ["/tmp/Beach.jpg", "/tmp/Clip.mov"])
+    assert await simctl.app_container(UDID, "com.acme.Notes", "data") == Path("/data/Application/ABC")
+    assert fake.argv() == [
+        ("simctl", "pbpaste", UDID),
+        ("simctl", "uninstall", UDID, "com.acme.Notes"),
+        ("simctl", "push", UDID, "com.acme.Notes", "-"),
+        ("simctl", "privacy", UDID, "grant", "photos", "com.acme.Notes"),
+        ("simctl", "privacy", UDID, "reset", "all"),
+        ("simctl", "addmedia", UDID, "/tmp/Beach.jpg", "/tmp/Clip.mov"),
+        ("simctl", "get_app_container", UDID, "com.acme.Notes", "data"),
+    ]
+    assert fake.calls[2].input_data == b'{"aps": {"alert": "Hi"}}' and fake.calls[5].timeout == 120.0
