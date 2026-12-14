@@ -55,6 +55,8 @@ Dates of 3.9.0 to 3.11.8 are those of the commits that set each version.
 
 ### Fixed
 
+- The settings panel saves a setting only the whole daemon has -- `device.template_days`, `recording.folder` -- for
+  every project even when the tab's choice is This project, instead of refusing it.
 - `sim_device boot` with a `udid` started the agent's own device instead of the one named.
 
 ### Changed

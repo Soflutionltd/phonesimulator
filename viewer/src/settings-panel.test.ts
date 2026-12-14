@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { settingsView } from '../test-support/settings'
+import { entry, settingsView } from '../test-support/settings'
 import { TransportError } from './http-transport'
 import { lucideSvg } from './icons'
 import { createLayers } from './popover'
@@ -142,6 +142,20 @@ describe('the settings panel', () => {
     await flush()
     expect(vi.mocked(calls.changeSettings).mock.calls[1][0]).toEqual({
       target: 'all', set: [{ path: 'server.port', value: 7481 }], unset: [], confirmation: null,
+    })
+  })
+
+  it('saves a value only the whole daemon has for every project, even from a tab a project shares', async () => {
+    const view = settingsView()
+    view.settings.push(entry('stream.keep', { reach: 'global', value: false, default: false }))
+    const { calls, tabs, control, save, $ } = await opened({ settings: vi.fn(async () => view) })
+    tabs()[1].click()
+    expect($<HTMLElement>('.smv-targets').hidden).toBe(false)
+    control<HTMLInputElement>('stream.keep').click()
+    save().click()
+    await flush()
+    expect(calls.changeSettings).toHaveBeenCalledWith({
+      target: 'all', set: [{ path: 'stream.keep', value: true }], unset: [], confirmation: null,
     })
   })
 

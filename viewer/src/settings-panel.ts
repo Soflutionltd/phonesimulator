@@ -271,11 +271,13 @@ export function createSettingsPanel(options: SettingsPanelOptions): SettingsPane
     refresh()
   }
 
-  /** The tab's changed values, as one change. Save is offered only once a value has changed. */
+  /** The tab's changed values, as one change. Save is offered only once a value has changed. Values only the whole
+   * daemon has go to the whole file whatever the choice: a project's table cannot hold them. */
   async function saveTab(): Promise<void> {
     const changed = inSection(active).filter((field) => field.dirty())
+    const daemonOnly = wholeDaemon(active) || changed.every((field) => field.entry.reach === 'global')
     await send({
-      target: wholeDaemon(active) ? 'all' : target,
+      target: daemonOnly ? 'all' : target,
       set: changed.map((field) => ({ path: field.entry.path, value: field.value() })),
       unset: [],
       confirmation: null,
