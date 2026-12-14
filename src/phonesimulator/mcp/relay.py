@@ -100,116 +100,16 @@ DAEMON_HOST = "127.0.0.1"
 #: How often a tool call the client asked to hear about is said to be still running.
 PROGRESS_S = 10.0
 
-#: The experimental ``initialize`` capability under which this server offers its guardrails: shell commands an agent
-#: might run instead of these tools, each pointing at the tool that does the same job. A client that knows the key may
-#: turn them on, at the user's choice -- never a mode here, that is the user's; any other client ignores it.
+#: The experimental ``initialize`` capability under which a client is offered the server's guardrails: shell commands
+#: an agent might run instead of these tools, each pointing at the tool that does the same job, with the mode the
+#: person chose in the server's settings. They come from the manifest's ``guardrails``; a manifest without them offers
+#: none. When they change -- the person turned one on, say -- the client is sent them again, in
+#: `GUARDRAILS_NOTIFICATION`. Any client that does not know the key ignores it.
 GUARDRAILS_CAPABILITY = "com.soflution.mcphub/guardrails"
-_SIMCTL = r"^xcrun\s+simctl\s+"
-#: adb, optionally aimed at one device (``-s SERIAL``, ``-d``, ``-e``).
-_ADB = r"^adb(\s+(-s\s+\S+|-[de]))*\s+"
-#: Only jobs these tools do on the same device: a command they cannot replace -- simctl create, erase or runtime,
-#: adb reverse, push or pull, xcodebuild, devicectl, maestro -- is left alone, so no agent is stopped without a way on.
-#: Each match is read from the start of one command, as a Rust regex: no look-around, no backreference.
-GUARDRAILS: tuple[dict[str, str], ...] = (
-    {
-        "tool": "Bash",
-        "match": _SIMCTL + r"io\s+\S+\s+screenshot\b",
-        "use": "sim_screenshot",
-        "why": "A simulator's screen: sim_screenshot, or sim_snapshot for its text.",
-    },
-    {
-        "tool": "Bash",
-        "match": _SIMCTL + r"io\s+\S+\s+recordVideo\b",
-        "use": "sim_record",
-        "why": "Recording a simulator: sim_record (MP4 or GIF, touches drawn).",
-    },
-    {
-        "tool": "Bash",
-        "match": _SIMCTL + r"(boot|shutdown|bootstatus|status_bar|location|ui|pbcopy|pbpaste)\b",
-        "use": "sim_device",
-        "why": "A simulator itself: sim_device boot, stop, appearance, status_bar, location, clipboard.",
-    },
-    {
-        "tool": "Bash",
-        "match": _SIMCTL + r"list(\s+(-j|--json|-v|devices|available|booted))*\s*$",
-        "use": "sim_device",
-        "why": "The simulators and devices: sim_device list.",
-    },
-    {
-        "tool": "Bash",
-        "match": _SIMCTL + r"(launch|terminate|install|uninstall|openurl|push|privacy|addmedia|appinfo)\b",
-        "use": "sim_app",
-        "why": "Apps on a simulator: sim_app install, launch, terminate, open_url, push, privacy, add_media.",
-    },
-    {
-        "tool": "Bash",
-        "match": _SIMCTL + r"get_app_container\s+\S+\s+\S+(\s+data)?\s*$",
-        "use": "sim_app",
-        "why": "An app's data folder: sim_app data_folder.",
-    },
-    {
-        "tool": "Bash",
-        "match": _SIMCTL + r"spawn\s+\S+\s+log\s+(stream|show)\b",
-        "use": "sim_app",
-        "why": "A simulator's log: sim_app logs.",
-    },
-    {
-        "tool": "Bash",
-        "match": _ADB + r"(exec-out|shell)\s+screencap\b",
-        "use": "sim_screenshot",
-        "why": "An Android device's screen: sim_screenshot, or sim_snapshot for its text.",
-    },
-    {
-        "tool": "Bash",
-        "match": _ADB + r"shell\s+screenrecord\b",
-        "use": "sim_record",
-        "why": "Recording an Android device: sim_record.",
-    },
-    {
-        "tool": "Bash",
-        "match": _ADB + r"shell\s+input\b",
-        "use": "sim_act",
-        "why": "Touches, keys and text on an Android device: sim_act.",
-    },
-    {
-        "tool": "Bash",
-        "match": _ADB + r"(exec-out|shell)\s+uiautomator\s+dump\b",
-        "use": "sim_snapshot",
-        "why": "What an Android screen shows: sim_snapshot.",
-    },
-    {
-        "tool": "Bash",
-        "match": _ADB + r"(install(\s|$)|shell\s+(am\s+(start|force-stop)|monkey\s+-p)\b)",
-        "use": "sim_app",
-        "why": "Apps on an Android device: sim_app install, launch, terminate, open_url.",
-    },
-    {"tool": "Bash", "match": _ADB + r"logcat\b", "use": "sim_app", "why": "An Android device's log: sim_app logs."},
-    {"tool": "Bash", "match": r"^adb\s+devices\b", "use": "sim_device", "why": "The Android devices: sim_device list."},
-    {
-        "tool": "Bash",
-        "match": r"^emulator\s+(-list-avds|(-avd\s+|@)\S+(\s+-no-(window|snapshot|audio|boot-anim))*)\s*$",
-        "use": "sim_device",
-        "why": "Android emulators are listed and started by sim_device list and choose.",
-    },
-    {
-        "tool": "Bash",
-        "match": r"^idb\s+ui\s+(tap|swipe|text|key|key-sequence|button)\b",
-        "use": "sim_act",
-        "why": "Touches, keys and text on a simulator: sim_act.",
-    },
-    {
-        "tool": "Bash",
-        "match": r"^idb\s+ui\s+describe-(all|point)\b",
-        "use": "sim_snapshot",
-        "why": "What a simulator's screen shows: sim_snapshot.",
-    },
-    {
-        "tool": "Bash",
-        "match": r"^idb\s+screenshot\b",
-        "use": "sim_screenshot",
-        "why": "A simulator's screen: sim_screenshot.",
-    },
-)
+GUARDRAILS_NOTIFICATION = "notifications/com.soflution.mcphub/guardrails"
+#: How often the server is asked whether its guardrails changed, so a person's change reaches the client without
+#: waiting for the agent's next tool call. Only once the client was offered some.
+GUARDRAILS_POLL_S = 15.0
 
 Opener = Callable[[urllib.request.Request, float], Any]
 #: Brings the server back when nothing listens: None once it answers again, else what to tell the client.
@@ -461,6 +361,12 @@ class Upstream:
         return answer
 
 
+def guardrails_of(manifest: Mapping[str, Any]) -> list[Any] | None:
+    """The guardrails a manifest offers, or None when it offers none."""
+    routes = manifest.get("guardrails")
+    return routes if isinstance(routes, list) else None
+
+
 def tool_signature(manifest: Mapping[str, Any]) -> list[str]:
     """Definitions, not just names: a changed schema or description also invalidates a client's cached list."""
     tools = manifest.get("tools")
@@ -530,6 +436,7 @@ class Relay:
         server_version: str = DEFAULT_SERVER_VERSION,
         progress_s: float = PROGRESS_S,
         roots_meta: str | None = None,
+        guardrails_poll_s: float = GUARDRAILS_POLL_S,
     ) -> None:
         self.upstream = upstream
         #: The ``_meta`` key a tool call may name the folders its session works in by, as a ``roots/list`` answer's
@@ -549,6 +456,11 @@ class Relay:
         #: The tool calls waiting for the client's answer to that request, and whether a call is to wait for one.
         self._held: list[Mapping[str, Any]] = []
         self._ask_before_calls = True
+        #: The guardrails the client was last given, as JSON: None while it is offered none, empty when the server
+        #: could not be asked at ``initialize`` -- so whatever it offers once it answers is sent then.
+        self._guarded: str | None = None
+        self._guard_lock = threading.Lock()
+        self.guardrails_poll_s = guardrails_poll_s
 
     def _fetch(self, *, follow: bool = True) -> tuple[dict[str, Any] | None, str]:
         """The server's manifest now -- asked where it listens now when nothing listened -- or None, and why not."""
@@ -608,15 +520,50 @@ class Relay:
             raise Unreachable(message, refused=nothing_listening(exc)) from exc
 
     def _changes(self) -> list[dict[str, Any]]:
-        """A notification when the tools no longer match what the client was last given -- once for each change. A
-        manifest that cannot be had changes nothing."""
-        if self._listed is None:
+        """A notification when the tools, or the guardrails, no longer match what the client was last given -- once
+        for each change. A manifest that cannot be had changes nothing."""
+        if self._listed is None and self._guarded is None:
             return []
         found, _ = self._fetch()
-        if found is None or tool_signature(found) == self._listed:
+        if found is None:
             return []
-        self._listed = tool_signature(found)
-        return [dict(LIST_CHANGED)]
+        changes = self._guardrail_changes(found)
+        if self._listed is not None and tool_signature(found) != self._listed:
+            self._listed = tool_signature(found)
+            changes.insert(0, dict(LIST_CHANGED))
+        return changes
+
+    def _guardrail_changes(self, found: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """The guardrails again, when the client was offered some and the server's no longer match them."""
+        routes = guardrails_of(found)
+        if routes is None:
+            return []
+        said = json.dumps(routes, sort_keys=True)
+        with self._guard_lock:
+            if self._guarded is None or said == self._guarded:
+                return []
+            self._guarded = said
+        return [{"jsonrpc": "2.0", "method": GUARDRAILS_NOTIFICATION, "params": {"routes": routes}}]
+
+    def watch(self, stop: threading.Event) -> None:
+        """Until `stop`, ask the server every `guardrails_poll_s` whether its guardrails changed, and send them to the
+        client when they did -- only while it is offered some, and never moving to another port: a call does that."""
+        while not stop.wait(self.guardrails_poll_s):
+            if self._guarded is None or self.notify is None:
+                continue
+            found, _ = self._fetch(follow=False)
+            for change in self._guardrail_changes(found) if found is not None else []:
+                self.notify(change)
+
+    def _capabilities(self, found: Mapping[str, Any] | None) -> dict[str, Any]:
+        """What ``initialize`` says the server can do: its tools, and the guardrails its manifest offers."""
+        capabilities: dict[str, Any] = {"tools": {"listChanged": True}}
+        routes = guardrails_of(found) if found is not None else None
+        with self._guard_lock:
+            self._guarded = "" if found is None else None if routes is None else json.dumps(routes, sort_keys=True)
+        if routes is not None:
+            capabilities["experimental"] = {GUARDRAILS_CAPABILITY: {"routes": routes}}
+        return capabilities
 
     def _introduce(self, params: Mapping[str, Any]) -> None:
         info = params.get("clientInfo")
@@ -714,14 +661,12 @@ class Relay:
         params: Mapping[str, Any] = raw if isinstance(raw, dict) else {}
         if method == "initialize":
             self._introduce(params)
+            found, why = self._fetch()
             result: dict[str, Any] = {
                 "protocolVersion": params.get("protocolVersion") or PROTOCOL_VERSION,
-                "capabilities": {
-                    "tools": {"listChanged": True},
-                    "experimental": {GUARDRAILS_CAPABILITY: {"routes": [dict(route) for route in GUARDRAILS]}},
-                },
+                "capabilities": self._capabilities(found),
                 "serverInfo": {"name": self.server_name, "version": self.server_version},
-                "instructions": self.manifest().get("instructions", ""),
+                "instructions": found.get("instructions", "") if found is not None else why,
             }
         elif method == "ping":
             result = {}
@@ -776,6 +721,15 @@ def serve(stdin: IO[str], stdout: IO[str], relay: Relay, *, wait_s: float = ROOT
     threading.Thread(target=_read, args=(stdin, lines), name="relay-stdin", daemon=True).start()
     write = Writer(stdout)
     relay.notify = write.one
+    stop = threading.Event()
+    threading.Thread(target=relay.watch, args=(stop,), name="relay-guardrails", daemon=True).start()
+    try:
+        _serve(lines, write, relay, wait_s)
+    finally:
+        stop.set()
+
+
+def _serve(lines: queue.Queue[str | None], write: Writer, relay: Relay, wait_s: float) -> None:
     deadline: float | None = None
     while True:
         if not relay.waiting:

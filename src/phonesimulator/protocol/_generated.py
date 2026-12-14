@@ -976,10 +976,23 @@ class AgentTool(TypedDict):
 
 class AgentManifest(TypedDict):
     """GET /api/v1/agent/manifest, not wrapped in an Answer: the tools an agent is offered and how to use them -- or
-    none, and why, in instructions.
+    none, and why, in instructions -- and the guardrails its MCP client is offered.
     """
     tools: list[AgentTool]
     instructions: str
+    guardrails: list[Guardrail]
+
+
+class Guardrail(TypedDict):
+    """A shell command an agent might run instead of these tools, and the tool that does the same job: offered to its
+    MCP client in initialize (capability com.soflution.mcphub/guardrails). mode is auto while its agent.redirect_*
+    setting is on, else off.
+    """
+    tool: str
+    match: str
+    use: str
+    why: str
+    mode: Literal["auto", "off"]
 
 
 class TextContent(TypedDict):

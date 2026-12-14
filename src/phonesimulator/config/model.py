@@ -101,6 +101,13 @@ class SimConfig:
     agent_observe_words: str
     #: Language codes separated by commas (`config.observe_languages`), or empty.
     agent_observe_languages: str
+    agent_redirect_screenshots: bool
+    agent_redirect_recordings: bool
+    agent_redirect_touches: bool
+    agent_redirect_screen_reading: bool
+    agent_redirect_apps: bool
+    agent_redirect_logs: bool
+    agent_redirect_devices: bool
     ocr_mode: Literal["off", "fallback", "merge"]
     ocr_level: Literal["accurate", "fast"]
     #: Language codes separated by commas (`schema.language_codes`), or empty.

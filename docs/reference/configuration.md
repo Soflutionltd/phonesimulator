@@ -121,6 +121,13 @@ snapshot_max_elements = 120
 observe = false
 observe_words = "delete, remove, erase, reset, restore, log out, log off, sign out, unlink, unpair, disconnect, forget, deactivate, save, apply, submit, send, confirm, purchase, buy, pay, subscribe, unsubscribe, transfer, trash, xmark bin, minus circle"
 observe_languages = "de, es, fr, it, ja, ko, nl, pl, pt, ru, tr, uk, zh"
+redirect_screenshots = false
+redirect_recordings = false
+redirect_touches = false
+redirect_screen_reading = false
+redirect_apps = false
+redirect_logs = false
+redirect_devices = false
 
 [perception]
 ocr = "fallback"
@@ -1081,6 +1088,83 @@ The languages besides English whose words observe mode also keeps agents off -- 
 - Set for: the whole daemon, or one scope in its `[scopes."<scope id>"]` table
 - Environment: `PHONESIMULATOR_AGENT_OBSERVE_LANGUAGES`
 - Key in a host's flat settings: `agent_observe_languages`
+
+### `agent.redirect_screenshots`
+
+Whether an agent that runs `xcrun simctl io … screenshot`, `adb … screencap` or `idb screenshot` in its shell is sent to `sim_screenshot` instead, by an MCP client that applies the guardrails a server offers (`initialize` capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.
+
+- Default: `false`
+- Allowed: `true` or `false`
+- Takes effect: at once
+- Set for: the whole daemon only; a scope's table cannot change it
+- Environment: `PHONESIMULATOR_AGENT_REDIRECT_SCREENSHOTS`
+- Key in a host's flat settings: `agent_redirect_screenshots`
+
+### `agent.redirect_recordings`
+
+Whether an agent that runs `xcrun simctl io … recordVideo` or `adb shell screenrecord` in its shell is sent to `sim_record` instead, by an MCP client that applies the guardrails a server offers (`initialize` capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.
+
+- Default: `false`
+- Allowed: `true` or `false`
+- Takes effect: at once
+- Set for: the whole daemon only; a scope's table cannot change it
+- Environment: `PHONESIMULATOR_AGENT_REDIRECT_RECORDINGS`
+- Key in a host's flat settings: `agent_redirect_recordings`
+
+### `agent.redirect_touches`
+
+Whether an agent that runs `adb shell input` or `idb ui tap`, `swipe`, `text`, `key` or `button` in its shell is sent to `sim_act` instead, by an MCP client that applies the guardrails a server offers (`initialize` capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.
+
+- Default: `false`
+- Allowed: `true` or `false`
+- Takes effect: at once
+- Set for: the whole daemon only; a scope's table cannot change it
+- Environment: `PHONESIMULATOR_AGENT_REDIRECT_TOUCHES`
+- Key in a host's flat settings: `agent_redirect_touches`
+
+### `agent.redirect_screen_reading`
+
+Whether an agent that runs `adb … uiautomator dump` or `idb ui describe-all` in its shell is sent to `sim_snapshot` instead, by an MCP client that applies the guardrails a server offers (`initialize` capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.
+
+- Default: `false`
+- Allowed: `true` or `false`
+- Takes effect: at once
+- Set for: the whole daemon only; a scope's table cannot change it
+- Environment: `PHONESIMULATOR_AGENT_REDIRECT_SCREEN_READING`
+- Key in a host's flat settings: `agent_redirect_screen_reading`
+
+### `agent.redirect_apps`
+
+Whether an agent that runs `xcrun simctl launch`, `install`, `openurl`, `push`, `privacy` and the like, or `adb install` and `adb shell am start` in its shell is sent to `sim_app` instead, by an MCP client that applies the guardrails a server offers (`initialize` capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.
+
+- Default: `false`
+- Allowed: `true` or `false`
+- Takes effect: at once
+- Set for: the whole daemon only; a scope's table cannot change it
+- Environment: `PHONESIMULATOR_AGENT_REDIRECT_APPS`
+- Key in a host's flat settings: `agent_redirect_apps`
+
+### `agent.redirect_logs`
+
+Whether an agent that runs `xcrun simctl spawn … log stream` or `adb logcat` in its shell is sent to `sim_app logs` instead, by an MCP client that applies the guardrails a server offers (`initialize` capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.
+
+- Default: `false`
+- Allowed: `true` or `false`
+- Takes effect: at once
+- Set for: the whole daemon only; a scope's table cannot change it
+- Environment: `PHONESIMULATOR_AGENT_REDIRECT_LOGS`
+- Key in a host's flat settings: `agent_redirect_logs`
+
+### `agent.redirect_devices`
+
+Whether an agent that runs `xcrun simctl boot`, `shutdown`, `list`, `ui`, `status_bar`, `location` or `pbcopy`, `adb devices` or `emulator -avd` in its shell is sent to `sim_device` instead, by an MCP client that applies the guardrails a server offers (`initialize` capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.
+
+- Default: `false`
+- Allowed: `true` or `false`
+- Takes effect: at once
+- Set for: the whole daemon only; a scope's table cannot change it
+- Environment: `PHONESIMULATOR_AGENT_REDIRECT_DEVICES`
+- Key in a host's flat settings: `agent_redirect_devices`
 
 ## `[perception]`
 

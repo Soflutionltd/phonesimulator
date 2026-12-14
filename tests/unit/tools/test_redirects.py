@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The guardrails the relay offers in ``initialize``: well formed, each pointing at a tool that exists, and stopping
-only the shell commands those tools replace -- never one an agent would be left with no way to do."""
+"""The guardrails the manifest offers an agent's MCP client: well formed, each pointing at a tool that exists, off
+until its setting is on, and stopping only the shell commands those tools replace -- never one an agent would be left
+with no way to do."""
 
 from __future__ import annotations
 
@@ -8,8 +9,14 @@ import re
 
 import pytest
 
-from phonesimulator.mcp.relay import GUARDRAILS
+from phonesimulator.config.model import SimConfig
+from phonesimulator.config.schema import SETTINGS
+from phonesimulator.tools.redirects import REDIRECTS, guardrails
+from phonesimulator.tools.registry import ToolRegistry
 from phonesimulator.tools.schemas import SCHEMAS
+
+ALL_ON = SimConfig.defaults().overlay({redirect.setting: True for redirect in REDIRECTS})
+GUARDRAILS = guardrails(ALL_ON)
 
 #: What a client's guard compiles with Rust's regex crate refuses: look-around and backreferences.
 NOT_RUST = re.compile(r"\(\?[=!<]|\\[1-9]|\\k<")
@@ -19,11 +26,11 @@ def _stops(command: str) -> list[str]:
     return [route["use"] for route in GUARDRAILS if re.search(route["match"], command)]
 
 
-def test_each_guardrail_is_well_formed_names_a_real_tool_and_leaves_the_mode_to_the_user() -> None:
+def test_each_guardrail_is_well_formed_and_names_a_real_tool() -> None:
     assert 0 < len(GUARDRAILS) <= 50
     assert len({route["match"] for route in GUARDRAILS}) == len(GUARDRAILS)
     for route in GUARDRAILS:
-        assert set(route) == {"tool", "match", "use", "why"}
+        assert set(route) == {"tool", "match", "use", "why", "mode"}
         assert route["tool"] == "Bash"
         assert route["match"].startswith("^")
         assert not NOT_RUST.search(route["match"]), route["match"]
@@ -96,3 +103,17 @@ def test_a_command_these_tools_replace_is_sent_to_the_one_tool_that_does_it(comm
 )
 def test_a_command_they_cannot_replace_is_left_alone(command: str) -> None:
     assert _stops(command) == []
+
+
+def test_each_guardrail_is_off_until_its_own_setting_is_on() -> None:
+    settings = {setting.key: setting for setting in SETTINGS}
+    assert {route["mode"] for route in guardrails(SimConfig.defaults())} == {"off"}
+    assert {route["mode"] for route in GUARDRAILS} == {"auto"}
+    for name in {redirect.setting for redirect in REDIRECTS}:
+        assert settings[name].default is False and settings[name].reach == "global"
+        modes = [route["mode"] for route in guardrails(SimConfig.defaults().overlay({name: True}))]
+        assert modes == ["auto" if redirect.setting == name else "off" for redirect in REDIRECTS]
+
+
+def test_the_manifest_carries_the_guardrails_as_its_settings_say() -> None:
+    assert ToolRegistry().manifest(ALL_ON)["guardrails"] == GUARDRAILS

@@ -8,6 +8,7 @@ import ast
 import io
 import json
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -101,10 +102,7 @@ def test_a_client_lists_the_servers_tools_as_they_are_now_and_every_call_goes_to
         "id": 1,
         "result": {
             "protocolVersion": "2025-03-26",
-            "capabilities": {
-                "tools": {"listChanged": True},
-                "experimental": {relay.GUARDRAILS_CAPABILITY: {"routes": list(relay.GUARDRAILS)}},
-            },
+            "capabilities": {"tools": {"listChanged": True}},
             "serverInfo": {"name": "phonesimulator", "version": "1"},
             "instructions": "look first",
         },
@@ -785,3 +783,83 @@ def test_without_a_meta_key_or_per_root_headers_a_call_goes_as_before() -> None:
         call.get_header("X-phonesimulator-token") == "secret-token"
         and call.get_header("X-phonesimulator-roots") is None
     )
+
+
+ROUTE = {"tool": "Bash", "match": r"^adb\s+logcat\b", "use": "sim_app", "why": "logs: sim_app logs", "mode": "off"}
+TURNED_ON = {**ROUTE, "mode": "auto"}
+GUARDED = {**MANIFEST, "guardrails": [ROUTE]}
+
+
+def guardrails_sent(routes: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "method": relay.GUARDRAILS_NOTIFICATION, "params": {"routes": routes}}
+
+
+def test_the_client_is_offered_the_servers_guardrails_and_hears_them_again_once_they_change() -> None:
+    changed = {**MANIFEST, "guardrails": [TURNED_ON]}
+    opener = Opener(GUARDED, DONE, GUARDED, DONE, changed, DONE, changed)
+    calls = ({"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {"name": "sim_snapshot"}} for n in (2, 3, 4))
+    replies = run([{"jsonrpc": "2.0", "id": 1, "method": "initialize"}, *calls], opener)
+    assert replies[0]["result"]["capabilities"] == {
+        "tools": {"listChanged": True},
+        "experimental": {relay.GUARDRAILS_CAPABILITY: {"routes": [ROUTE]}},
+    }
+    assert replies[1:] == [
+        {"jsonrpc": "2.0", "id": 2, "result": DONE},
+        {"jsonrpc": "2.0", "id": 3, "result": DONE},
+        guardrails_sent([TURNED_ON]),
+        {"jsonrpc": "2.0", "id": 4, "result": DONE},
+    ]
+
+
+def test_a_server_that_could_not_be_asked_at_initialize_sends_its_guardrails_once_it_answers() -> None:
+    opener = Opener(urllib.error.URLError("not yet"), DONE, GUARDED, DONE, GUARDED)
+    calls = ({"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {"name": "sim_snapshot"}} for n in (2, 3))
+    replies = run([{"jsonrpc": "2.0", "id": 1, "method": "initialize"}, *calls], opener)
+    assert replies[0]["result"]["capabilities"] == {"tools": {"listChanged": True}}
+    assert replies[0]["result"]["instructions"].startswith("The PhoneSimulator server could not be reached")
+    assert replies[1:] == [
+        {"jsonrpc": "2.0", "id": 2, "result": DONE},
+        guardrails_sent([ROUTE]),
+        {"jsonrpc": "2.0", "id": 3, "result": DONE},
+    ]
+
+
+def test_a_server_whose_manifest_offers_no_guardrails_offers_the_client_none_and_is_never_asked_for_them() -> None:
+    opener = Opener(MANIFEST)
+    upstream = relay.Upstream(ENV["PHONESIMULATOR_URL"], {}, opener)
+    told: list[dict[str, Any]] = []
+    plain = relay.Relay(upstream, guardrails_poll_s=0.01)
+    plain.notify = told.append
+    reply = plain.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+    assert reply[0]["result"]["capabilities"] == {"tools": {"listChanged": True}}
+    stop = threading.Event()
+    watcher = threading.Thread(target=plain.watch, args=(stop,))
+    watcher.start()
+    time.sleep(0.05)
+    stop.set()
+    watcher.join()
+    assert told == [] and len(opener.requests) == 1
+
+
+def test_a_guardrail_turned_on_while_the_agent_is_quiet_reaches_the_client_within_a_poll() -> None:
+    changed = {**MANIFEST, "guardrails": [TURNED_ON]}
+    opener = Opener(GUARDED, urllib.error.URLError("restarting"), GUARDED, changed, *[changed] * 50)
+    watched = relay.Relay(relay.Upstream(ENV["PHONESIMULATOR_URL"], {}, opener), guardrails_poll_s=0.01)
+    watched.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+    told: list[dict[str, Any]] = []
+    stop = threading.Event()
+
+    def notify(message: dict[str, Any]) -> None:
+        told.append(message)
+        stop.set()
+
+    quiet = threading.Thread(target=watched.watch, args=(stop,))
+    quiet.start()  # no client to tell yet: nothing is asked
+    time.sleep(0.05)
+    stop.set()
+    quiet.join()
+    assert len(opener.requests) == 1
+    stop.clear()
+    watched.notify = notify
+    watched.watch(stop)
+    assert told == [guardrails_sent([TURNED_ON])]

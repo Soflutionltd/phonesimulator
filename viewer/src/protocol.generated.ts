@@ -623,10 +623,22 @@ export interface AgentTool {
 }
 
 // GET /api/v1/agent/manifest, not wrapped in an Answer: the tools an agent is offered and how to use them -- or
-// none, and why, in instructions.
+// none, and why, in instructions -- and the guardrails its MCP client is offered.
 export interface AgentManifest {
   tools: AgentTool[]
   instructions: string
+  guardrails: Guardrail[]
+}
+
+// A shell command an agent might run instead of these tools, and the tool that does the same job: offered to its
+// MCP client in initialize (capability com.soflution.mcphub/guardrails). mode is auto while its agent.redirect_*
+// setting is on, else off.
+export interface Guardrail {
+  tool: string
+  match: string
+  use: string
+  why: string
+  mode: 'auto' | 'off'
 }
 
 // Text in a tool result.

@@ -306,13 +306,26 @@
       "required": ["name", "description", "inputSchema"]
     },
     "AgentManifest": {
-      "description": "GET /api/v1/agent/manifest, not wrapped in an Answer: the tools an agent is offered and how to use them -- or none, and why, in instructions.",
+      "description": "GET /api/v1/agent/manifest, not wrapped in an Answer: the tools an agent is offered and how to use them -- or none, and why, in instructions -- and the guardrails its MCP client is offered.",
       "type": "object",
       "properties": {
         "tools": { "type": "array", "items": { "$ref": "#/$defs/AgentTool" } },
-        "instructions": { "type": "string" }
+        "instructions": { "type": "string" },
+        "guardrails": { "type": "array", "items": { "$ref": "#/$defs/Guardrail" } }
       },
-      "required": ["tools", "instructions"]
+      "required": ["tools", "instructions", "guardrails"]
+    },
+    "Guardrail": {
+      "description": "A shell command an agent might run instead of these tools, and the tool that does the same job: offered to its MCP client in initialize (capability com.soflution.mcphub/guardrails). mode is auto while its agent.redirect_* setting is on, else off.",
+      "type": "object",
+      "properties": {
+        "tool": { "type": "string" },
+        "match": { "type": "string" },
+        "use": { "type": "string" },
+        "why": { "type": "string" },
+        "mode": { "enum": ["auto", "off"] }
+      },
+      "required": ["tool", "match", "use", "why", "mode"]
     },
     "TextContent": {
       "description": "Text in a tool result.",

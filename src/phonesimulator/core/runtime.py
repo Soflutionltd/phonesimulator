@@ -387,7 +387,7 @@ class Runtime:
         """The tools this scope's agents are offered and how to use them -- or none, and why."""
         refused = await self.refusal(scope)
         if refused:
-            return {"tools": [], "instructions": refused}
+            return {"tools": [], "instructions": refused, "guardrails": []}
         # Every tool stays listed whatever the device can do now -- a real device is touched only while WebDriverAgent
         # drives it, which comes and goes with its cable -- and a call says why it cannot be made
         # (`tools.context.require`): a client that keeps the tools it was first given would otherwise never hear that

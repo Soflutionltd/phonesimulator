@@ -188,7 +188,7 @@ async def test_an_agent_is_offered_its_tools_only_while_the_simulator_and_its_ag
     assert said["content"][0]["text"] == f"No simulator is running here; sim_device boot starts one.\n{VERSION_LINE}"
     rig.config.set(agent_tools=False)
     off = "The iOS Simulator's agent tools are off for this project (`phonesimulator config`)."
-    assert await runtime.manifest(CALLER.scope) == {"tools": [], "instructions": off}
+    assert await runtime.manifest(CALLER.scope) == {"tools": [], "instructions": off, "guardrails": []}
     assert (await runtime.call(CALLER, "sim_device", {}))["isError"] is True
     rig.config.set(agent_tools=True, enabled=False)
     refused = await runtime.call(CALLER, "sim_device", {})
@@ -395,7 +395,7 @@ async def test_a_host_serves_the_tools_from_its_own_mcp_server_with_manifest_and
     rig = DeviceRig(tmp_path)
     runtime = runtime_over(rig)
     listed = await runtime.manifest(CALLER.scope)
-    assert set(listed) == {"tools", "instructions"} and isinstance(listed["instructions"], str)
+    assert set(listed) == {"tools", "instructions", "guardrails"} and isinstance(listed["instructions"], str)
     assert listed["tools"] and all(set(tool) == {"name", "description", "inputSchema"} for tool in listed["tools"])
     assert all(tool["inputSchema"]["type"] == "object" for tool in listed["tools"])
     json.dumps(listed)  # what a host puts on the wire as it is

@@ -850,6 +850,43 @@ SETTINGS: tuple[Setting, ...] = (
             "The languages besides English whose words observe mode also keeps agents off -- German \"Löschen\", "
             "French \"Supprimer\", Japanese \"削除\" -- matched as `agent.observe_words` are. Every language there "
             "are words for, by default: an app's language is not always its device's. Empty for none."),
+    Setting("agent_redirect_screenshots", "agent.redirect_screenshots", False, Flag(),
+            "Whether an agent that runs `xcrun simctl io … screenshot`, `adb … screencap` or `idb screenshot` in its "
+            "shell is sent to `sim_screenshot` instead, by an MCP client that applies the guardrails a server offers "
+            "(`initialize` capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.",
+            reach="global"),
+    Setting("agent_redirect_recordings", "agent.redirect_recordings", False, Flag(),
+            "Whether an agent that runs `xcrun simctl io … recordVideo` or `adb shell screenrecord` in its shell is "
+            "sent to `sim_record` instead, by an MCP client that applies the guardrails a server offers (`initialize`"
+            " capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.",
+            reach="global"),
+    Setting("agent_redirect_touches", "agent.redirect_touches", False, Flag(),
+            "Whether an agent that runs `adb shell input` or `idb ui tap`, `swipe`, `text`, `key` or `button` in its "
+            "shell is sent to `sim_act` instead, by an MCP client that applies the guardrails a server offers "
+            "(`initialize` capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.",
+            reach="global"),
+    Setting("agent_redirect_screen_reading", "agent.redirect_screen_reading", False, Flag(),
+            "Whether an agent that runs `adb … uiautomator dump` or `idb ui describe-all` in its shell is sent to "
+            "`sim_snapshot` instead, by an MCP client that applies the guardrails a server offers (`initialize` "
+            "capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.",
+            reach="global"),
+    Setting("agent_redirect_apps", "agent.redirect_apps", False, Flag(),
+            "Whether an agent that runs `xcrun simctl launch`, `install`, `openurl`, `push`, `privacy` and the like, "
+            "or `adb install` and `adb shell am start` in its shell is sent to `sim_app` instead, by an MCP client "
+            "that applies the guardrails a server offers (`initialize` capability `com.soflution.mcphub/guardrails`)."
+            " Off: those commands are left alone.",
+            reach="global"),
+    Setting("agent_redirect_logs", "agent.redirect_logs", False, Flag(),
+            "Whether an agent that runs `xcrun simctl spawn … log stream` or `adb logcat` in its shell is sent to "
+            "`sim_app logs` instead, by an MCP client that applies the guardrails a server offers (`initialize` "
+            "capability `com.soflution.mcphub/guardrails`). Off: those commands are left alone.",
+            reach="global"),
+    Setting("agent_redirect_devices", "agent.redirect_devices", False, Flag(),
+            "Whether an agent that runs `xcrun simctl boot`, `shutdown`, `list`, `ui`, `status_bar`, `location` or "
+            "`pbcopy`, `adb devices` or `emulator -avd` in its shell is sent to `sim_device` instead, by an MCP "
+            "client that applies the guardrails a server offers (`initialize` capability "
+            "`com.soflution.mcphub/guardrails`). Off: those commands are left alone.",
+            reach="global"),
     Setting("ocr_mode", "perception.ocr", "fallback", Choice(("off", "fallback", "merge")),
             "When an agent's snapshot reads the text in the screen's pixels, with macOS's Vision. `fallback` reads it "
             "when the accessibility tree says nothing -- an app still loading, a game, a canvas -- and lets a device "

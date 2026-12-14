@@ -25,7 +25,7 @@ from phonesimulator.config.model import SimConfig
 from phonesimulator.core.actions import ActionError
 from phonesimulator.core.masking import SecretMask
 from phonesimulator.platform.errors import DeviceControlError
-from phonesimulator.tools import act, app, device, flow, matrix, record, screenshot, snapshot
+from phonesimulator.tools import act, app, device, flow, matrix, record, redirects, screenshot, snapshot
 from phonesimulator.tools.context import Tool, ToolContext
 from phonesimulator.tools.login import LoginToolProvider
 from phonesimulator.tools.results import SHUT_DOWN, Result, ToolRefused, permission_first, text
@@ -91,6 +91,7 @@ class ToolRegistry:
         return {
             "tools": [tool.listing() for provider in offered for tool in provider.tools],
             "instructions": "".join(provider.instructions(config) for provider in self._providers),
+            "guardrails": redirects.guardrails(config),
         }
 
     async def call(self, name: object, arguments: object, ctx: ToolContext) -> Result:
