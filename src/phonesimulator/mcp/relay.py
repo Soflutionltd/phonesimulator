@@ -100,6 +100,117 @@ DAEMON_HOST = "127.0.0.1"
 #: How often a tool call the client asked to hear about is said to be still running.
 PROGRESS_S = 10.0
 
+#: The experimental ``initialize`` capability under which this server offers its guardrails: shell commands an agent
+#: might run instead of these tools, each pointing at the tool that does the same job. A client that knows the key may
+#: turn them on, at the user's choice -- never a mode here, that is the user's; any other client ignores it.
+GUARDRAILS_CAPABILITY = "com.soflution.mcphub/guardrails"
+_SIMCTL = r"^xcrun\s+simctl\s+"
+#: adb, optionally aimed at one device (``-s SERIAL``, ``-d``, ``-e``).
+_ADB = r"^adb(\s+(-s\s+\S+|-[de]))*\s+"
+#: Only jobs these tools do on the same device: a command they cannot replace -- simctl create, erase or runtime,
+#: adb reverse, push or pull, xcodebuild, devicectl, maestro -- is left alone, so no agent is stopped without a way on.
+#: Each match is read from the start of one command, as a Rust regex: no look-around, no backreference.
+GUARDRAILS: tuple[dict[str, str], ...] = (
+    {
+        "tool": "Bash",
+        "match": _SIMCTL + r"io\s+\S+\s+screenshot\b",
+        "use": "sim_screenshot",
+        "why": "A simulator's screen: sim_screenshot, or sim_snapshot for its text.",
+    },
+    {
+        "tool": "Bash",
+        "match": _SIMCTL + r"io\s+\S+\s+recordVideo\b",
+        "use": "sim_record",
+        "why": "Recording a simulator: sim_record (MP4 or GIF, touches drawn).",
+    },
+    {
+        "tool": "Bash",
+        "match": _SIMCTL + r"(boot|shutdown|bootstatus|status_bar|location|ui|pbcopy|pbpaste)\b",
+        "use": "sim_device",
+        "why": "A simulator itself: sim_device boot, stop, appearance, status_bar, location, clipboard.",
+    },
+    {
+        "tool": "Bash",
+        "match": _SIMCTL + r"list(\s+(-j|--json|-v|devices|available|booted))*\s*$",
+        "use": "sim_device",
+        "why": "The simulators and devices: sim_device list.",
+    },
+    {
+        "tool": "Bash",
+        "match": _SIMCTL + r"(launch|terminate|install|uninstall|openurl|push|privacy|addmedia|appinfo)\b",
+        "use": "sim_app",
+        "why": "Apps on a simulator: sim_app install, launch, terminate, open_url, push, privacy, add_media.",
+    },
+    {
+        "tool": "Bash",
+        "match": _SIMCTL + r"get_app_container\s+\S+\s+\S+(\s+data)?\s*$",
+        "use": "sim_app",
+        "why": "An app's data folder: sim_app data_folder.",
+    },
+    {
+        "tool": "Bash",
+        "match": _SIMCTL + r"spawn\s+\S+\s+log\s+(stream|show)\b",
+        "use": "sim_app",
+        "why": "A simulator's log: sim_app logs.",
+    },
+    {
+        "tool": "Bash",
+        "match": _ADB + r"(exec-out|shell)\s+screencap\b",
+        "use": "sim_screenshot",
+        "why": "An Android device's screen: sim_screenshot, or sim_snapshot for its text.",
+    },
+    {
+        "tool": "Bash",
+        "match": _ADB + r"shell\s+screenrecord\b",
+        "use": "sim_record",
+        "why": "Recording an Android device: sim_record.",
+    },
+    {
+        "tool": "Bash",
+        "match": _ADB + r"shell\s+input\b",
+        "use": "sim_act",
+        "why": "Touches, keys and text on an Android device: sim_act.",
+    },
+    {
+        "tool": "Bash",
+        "match": _ADB + r"(exec-out|shell)\s+uiautomator\s+dump\b",
+        "use": "sim_snapshot",
+        "why": "What an Android screen shows: sim_snapshot.",
+    },
+    {
+        "tool": "Bash",
+        "match": _ADB + r"(install(\s|$)|shell\s+(am\s+(start|force-stop)|monkey\s+-p)\b)",
+        "use": "sim_app",
+        "why": "Apps on an Android device: sim_app install, launch, terminate, open_url.",
+    },
+    {"tool": "Bash", "match": _ADB + r"logcat\b", "use": "sim_app", "why": "An Android device's log: sim_app logs."},
+    {"tool": "Bash", "match": r"^adb\s+devices\b", "use": "sim_device", "why": "The Android devices: sim_device list."},
+    {
+        "tool": "Bash",
+        "match": r"^emulator\s+(-list-avds|(-avd\s+|@)\S+(\s+-no-(window|snapshot|audio|boot-anim))*)\s*$",
+        "use": "sim_device",
+        "why": "Android emulators are listed and started by sim_device list and choose.",
+    },
+    {
+        "tool": "Bash",
+        "match": r"^idb\s+ui\s+(tap|swipe|text|key|key-sequence|button)\b",
+        "use": "sim_act",
+        "why": "Touches, keys and text on a simulator: sim_act.",
+    },
+    {
+        "tool": "Bash",
+        "match": r"^idb\s+ui\s+describe-(all|point)\b",
+        "use": "sim_snapshot",
+        "why": "What a simulator's screen shows: sim_snapshot.",
+    },
+    {
+        "tool": "Bash",
+        "match": r"^idb\s+screenshot\b",
+        "use": "sim_screenshot",
+        "why": "A simulator's screen: sim_screenshot.",
+    },
+)
+
 Opener = Callable[[urllib.request.Request, float], Any]
 #: Brings the server back when nothing listens: None once it answers again, else what to tell the client.
 Revive = Callable[[], "str | None"]
@@ -605,7 +716,10 @@ class Relay:
             self._introduce(params)
             result: dict[str, Any] = {
                 "protocolVersion": params.get("protocolVersion") or PROTOCOL_VERSION,
-                "capabilities": {"tools": {"listChanged": True}},
+                "capabilities": {
+                    "tools": {"listChanged": True},
+                    "experimental": {GUARDRAILS_CAPABILITY: {"routes": [dict(route) for route in GUARDRAILS]}},
+                },
                 "serverInfo": {"name": self.server_name, "version": self.server_version},
                 "instructions": self.manifest().get("instructions", ""),
             }

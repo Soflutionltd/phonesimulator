@@ -24,6 +24,12 @@ Dates of 3.9.0 to 3.11.8 are those of the commits that set each version.
 
 ### Added
 
+- The MCP server offers guardrails in its `initialize` answer (experimental capability
+  `com.soflution.mcphub/guardrails`): 18 rules for shell commands an agent might run instead of these tools -- `xcrun
+  simctl` screenshots, boots and app installs, `adb` screencaps, input and logcat, `emulator -avd`, `idb ui` -- each
+  pointing at the tool that does the same job. Commands the tools cannot replace (`simctl create` or `erase`, `adb
+  reverse`, `devicectl`, `xcodebuild`, `maestro`) are left alone. A client that knows the capability lets its user
+  turn them on; others ignore it.
 - `sim_device boot`, `choose`, and `info` on a running device end with a `viewer:` link, the one
   `phonesimulator open --print` prints, so an agent shows the person the device at once.
 - `device.keep_booted` (0 by default): that many of the simulators used last stay booted when idle, so the next call

@@ -101,7 +101,10 @@ def test_a_client_lists_the_servers_tools_as_they_are_now_and_every_call_goes_to
         "id": 1,
         "result": {
             "protocolVersion": "2025-03-26",
-            "capabilities": {"tools": {"listChanged": True}},
+            "capabilities": {
+                "tools": {"listChanged": True},
+                "experimental": {relay.GUARDRAILS_CAPABILITY: {"routes": list(relay.GUARDRAILS)}},
+            },
             "serverInfo": {"name": "phonesimulator", "version": "1"},
             "instructions": "look first",
         },
