@@ -46,7 +46,7 @@ Use `uv run …` for Python. Never create a virtualenv by hand or use pip.
 6. **Secrets never go in argv, URLs or logs.** Tokens travel in headers or environment variables; tickets and login
    codes are one-shot and redacted.
 7. **Per-file coverage stays at or above 98%**, and a bug fix comes with a test that fails without it.
-8. Every source file begins with an `SPDX-License-Identifier: Apache-2.0` comment.
+8. Every source file begins with an accurate SPDX header. Keep Apache-2.0 for existing material. Use LicenseRef-Soflution-1.1 for new Soflution files and both joined with AND for mixed files.
 9. **3.x keeps what 3.0 promised.** `compat/surface-v3.json` is the promise and `scripts/surface.py` (run by the tests)
    names every break of it. Add freely -- an optional parameter, a field, an enum member, a flag -- but never regenerate
    that file to make a break pass: a break waits for version 4 (`docs/stability.md`).

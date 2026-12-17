@@ -12,7 +12,7 @@ iPads, Android emulators and phones, and macOS apps. It runs on a Mac with Xcode
 
 [![PyPI](https://img.shields.io/pypi/v/phonesimulator?label=PyPI)](https://pypi.org/project/phonesimulator/)
 [![CI](https://github.com/Soflutionltd/phonesimulator/actions/workflows/ci.yml/badge.svg)](https://github.com/Soflutionltd/phonesimulator/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![License: source available](https://img.shields.io/badge/license-source%20available-blue.svg)](LICENSE)
 
 <img src="docs/media/hero.gif" width="100%"
   alt="A Claude Code session driving a calendar app on an iPhone 17 simulator in the viewer: it opens an event, scrolls
@@ -59,7 +59,7 @@ Requirements:
 
 ## Before you install
 
-- **License.** Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE),
+- **License.** Source available ([LICENSE](LICENSE), [NOTICE](NOTICE),
   [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)).
 - **What gets installed.** One Python package from [PyPI](https://pypi.org/project/phonesimulator/) with seven
   direct dependencies (FastAPI, uvicorn, grpclib, protobuf, tomlkit, Pillow, and tomli on Python 3.10). The macOS
@@ -447,7 +447,11 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUC
 
 ## License
 
-[Apache-2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+[Earlier Apache-2.0 terms](LICENSE-Apache-2.0.txt). See [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 PhoneSimulator is an independent project, not affiliated with Apple or Anthropic. iOS, iPhone, Xcode and Simulator
 are trademarks of Apple Inc. Claude and Claude Code are trademarks of Anthropic PBC.
+
+## License and contributions
+
+New Soflution work is [source-available](LICENSE). You may read it, learn from it, run it and propose changes here. Reusing the covered code in another project or redistributing it requires permission. The [previous terms](LICENSE-Apache-2.0.txt) remain in effect for earlier material. Third-party rights are unchanged.

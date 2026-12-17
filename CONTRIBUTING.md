@@ -109,7 +109,7 @@ make sdk-web-test sdk-web-release-check sdk-tauri-release-check  # Debug web bri
   committed page bundle and checks the 45 KB size budget. CI fails when a generated file or the bundle is stale.
 - **Docs link to what is there.** `scripts/check_links.py` checks every relative link and anchor, and
   `scripts/check_media_sizes.py` keeps pictures in `docs/media` small.
-- **Every source file starts with** `SPDX-License-Identifier: Apache-2.0`.
+- **Every source file starts with** an accurate SPDX header. Keep Apache-2.0 for existing material. Use LicenseRef-Soflution-1.1 for new Soflution files and both joined with AND for mixed files.
 - Python: Ruff (line length 120) and `mypy --strict`. TypeScript: ESLint, Prettier and `tsc --noEmit`.
 - Keep modules small and single-purpose; add a seam rather than a special case.
 
@@ -128,4 +128,4 @@ environment, and passes the shared contract tests in `tests/contract/`.
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the [Apache License 2.0](LICENSE).
+By contributing, you agree to the contribution grant in [LICENSE](LICENSE). Existing Apache-2.0 rights remain unchanged.
